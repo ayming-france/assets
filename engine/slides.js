@@ -1258,6 +1258,9 @@ window.addEventListener('load', function () {
   function blank() { return { text: {}, masked: [], opacity: {}, slidesHidden: [], pub: {} }; }
   // Empreinte du HTML publié sous chaque retouche (state.pub), prise au moment de la
   // retouche : si le deck a changé ce bloc depuis, la retouche est signalée au rechargement.
+  // Le navigateur rogne les blancs repliables quand le curseur les traverse : un texte
+  // revenu à l'identique se compare blancs repliés, sinon il reste dans le brouillon.
+  function pmSameHtml(a, b) { return String(a || '').replace(/\s+/g, ' ').trim() === String(b || '').replace(/\s+/g, ' ').trim(); }
   function pmHash(t) { var h = 5381; t = String(t || ''); for (var i = 0; i < t.length; i++) h = (h * 33 + t.charCodeAt(i)) | 0; return (h >>> 0).toString(36); }
   var state = blank();
   // Le brouillon est gardé à chaque retouche mais n'est plus réappliqué seul à l'ouverture :
@@ -1308,7 +1311,7 @@ window.addEventListener('load', function () {
     // Snapshot the text as it was when first made editable, so each edit event
     // can report what it changed from -> to (truncated for analytics).
     if (el.dataset.pmOrig === undefined) el.dataset.pmOrig = textNorm(el);
-    el.addEventListener('input', function () { clearTimeout(t); t = setTimeout(function () { var k = elPath(el); if (el.innerHTML === pubHtml.get(el)) { delete state.text[k]; delete state.pub[k]; } else { state.text[k] = el.innerHTML; state.pub[k] = pmHash(pubHtml.get(el)); } autosave(); track('deck_field_edit', { field: fieldName(el), slide: slideIndex(el), title: slideTitle(el.closest('.slide')), before: (el.dataset.pmOrig || '').slice(0, 500), after: (el.innerText || '').replace(/\s+/g, ' ').trim().slice(0, 500) }); }, 500); });
+    el.addEventListener('input', function () { clearTimeout(t); t = setTimeout(function () { var k = elPath(el); if (pmSameHtml(el.innerHTML, pubHtml.get(el))) { delete state.text[k]; delete state.pub[k]; } else { state.text[k] = el.innerHTML; state.pub[k] = pmHash(pubHtml.get(el)); } autosave(); track('deck_field_edit', { field: fieldName(el), slide: slideIndex(el), title: slideTitle(el.closest('.slide')), before: (el.dataset.pmOrig || '').slice(0, 500), after: (el.innerText || '').replace(/\s+/g, ' ').trim().slice(0, 500) }); }, 500); });
     el.addEventListener('keydown', function (e) { e.stopPropagation(); });
   }
   function applyMode(m) {
@@ -1638,7 +1641,7 @@ window.addEventListener('load', function () {
     state.masked.forEach(function (k) { var r = at(k); if (r && mk.indexOf(r.k) < 0) mk.push(r.k); });
     state.text = tx; state.opacity = op; state.masked = mk; state.pub = pb;
     Object.keys(ref).forEach(function (k) { var r = ref[k]; if (r && tx[r.k] !== undefined && r.el.dataset.pmOrig === undefined) r.el.dataset.pmOrig = textNorm(r.el); });
-    Object.keys(state.text).forEach(function (k) { var el = resolve(k); if (!el) return; markPub(el); if (state.text[k] === pubHtml.get(el)) { delete state.text[k]; return; } el.innerHTML = state.text[k] = pmClean(state.text[k]); bindText(el); });
+    Object.keys(state.text).forEach(function (k) { var el = resolve(k); if (!el) return; markPub(el); if (pmSameHtml(state.text[k], pubHtml.get(el))) { delete state.text[k]; return; } el.innerHTML = state.text[k] = pmClean(state.text[k]); bindText(el); });
     Object.keys(state.opacity).forEach(function (k) { var el = resolve(k); if (el) { el.style.setProperty('animation', 'none', 'important'); el.style.setProperty('opacity', state.opacity[k] / 100, 'important'); } });
     state.masked.forEach(function (k) { var el = resolve(k); if (el && el.style.display !== 'none') { el.dataset.pmPrev = el.style.display; el.style.display = 'none'; recenterRow(el.parentElement); } });
     state.slidesHidden.forEach(function (i) { if (slides[i]) slides[i].dataset.pmHidden = '1'; });
@@ -2199,6 +2202,64 @@ window.addEventListener('load', function () {
     try { return /AppleWebKit/.test(navigator.userAgent) && !/Chrome\/|Chromium\/|Edg\//.test(navigator.userAgent); }
     catch (e) { return false; }
   })();
+  // WebKit draws every box-shadow wrong inside html-to-image's SVG foreignObject:
+  // shifted, clipped on one side, a soft glow turned into hard-edged bands. A
+  // filter drop-shadow paints correctly there, but a filter also rasterizes the
+  // element's own content at low resolution. So under WebKit, for the time of one
+  // slide's capture, each outer box-shadow moves onto a bare shape of the same box
+  // laid just behind the element (negative z-index), as the matching drop-shadow
+  // (spread folded into the blur, which drop-shadow lacks), and is restored after.
+  function pmSplitTop(v) { var out = [], d = 0, cur = ''; for (var i = 0; i < v.length; i++) { var c = v[i]; if (c === '(') d++; if (c === ')') d--; if (c === ',' && !d) { out.push(cur.trim()); cur = ''; } else cur += c; } if (cur.trim()) out.push(cur.trim()); return out; }
+  function pmWebkitShadows(root) {
+    var touched = [], added = [];
+    if (!root) return function () { };
+    var els = [root].concat(Array.prototype.slice.call(root.querySelectorAll('*')));
+    els.forEach(function (el) {
+      var cs = getComputedStyle(el), bs = cs.boxShadow, host = el.offsetParent;
+      if (!bs || bs === 'none' || !host || !el.offsetWidth || !el.offsetHeight) return;
+      // offsetParent is the containing block (positioned, or made one by a transform),
+      // except a table cell or table reported for want of one: skip those
+      if (/^(TD|TH|TABLE)$/.test(host.tagName) && getComputedStyle(host).position === 'static') return;
+      // the shape is appended to the element's own parent, so every ancestor's
+      // opacity, transform and clipping applies to it; only the element's own
+      // opacity and visibility have to be carried over
+      var op = parseFloat(cs.opacity);
+      if (cs.visibility === 'hidden' || !(op > 0.01) || !el.parentNode || el === root) return;
+      var drops = [];
+      pmSplitTop(bs).forEach(function (sh) {
+        if (/\binset\b/.test(sh)) return;
+        var col = (sh.match(/(rgba?|hsla?)\([^)]*\)|#[0-9a-f]{3,8}\b/i) || ['rgba(0,0,0,.2)'])[0];
+        var n = sh.replace(col, '').match(/-?[\d.]+px/g) || [];
+        var x = n[0] || '0px', y = n[1] || '0px', b = parseFloat(n[2] || 0), sp = Math.max(0, parseFloat(n[3] || 0));
+        drops.push('drop-shadow(' + x + ' ' + y + ' ' + (b + sp) + 'px ' + col + ')');
+      });
+      if (!drops.length) return;
+      // offsetLeft/Top are read against the offsetParent, which is also the
+      // containing block of an absolute child of the element's parent, and before
+      // any scale fitSlide puts on the slide, so the shape lands under the element.
+      // Appended last, it shifts no :nth-child rule of the siblings before it.
+      var sh = document.createElement('div');
+      sh.setAttribute('data-pm-shadow', '');
+      sh.style.cssText = 'position:absolute;pointer-events:none;z-index:-1;margin:0;padding:0;border:0;'
+        + 'left:' + el.offsetLeft + 'px;top:' + el.offsetTop + 'px;width:' + el.offsetWidth + 'px;height:' + el.offsetHeight + 'px;'
+        + 'border-radius:' + cs.borderRadius + ';transform:' + (cs.transform === 'none' ? 'none' : cs.transform) + ';transform-origin:' + cs.transformOrigin + ';'
+        + 'opacity:' + op + ';background:' + AY_TOKENS['bg-white'] + ';filter:' + drops.join(' ') + ';';
+      // an element moved by a motion path or by the individual transform properties
+      // reads offsetLeft/Top 0, so the shape takes the same properties
+      ['translate', 'rotate', 'scale', 'offset-path', 'offset-distance', 'offset-rotate', 'offset-anchor', 'offset-position'].forEach(function (pr) {
+        var v = cs.getPropertyValue(pr);
+        if (v && v !== 'none' && v !== 'auto' && v !== 'normal') sh.style.setProperty(pr, v);
+      });
+      el.parentNode.appendChild(sh);
+      added.push(sh);
+      touched.push([el, el.style.getPropertyValue('box-shadow'), el.style.getPropertyPriority('box-shadow')]);
+      el.style.setProperty('box-shadow', 'none', 'important');
+    });
+    return function () {
+      added.forEach(function (n) { if (n.parentNode) n.parentNode.removeChild(n); });
+      touched.forEach(function (t) { t[0].style.setProperty('box-shadow', t[1], t[2]); });
+    };
+  }
   async function pmInlineImages(root) {
     if (!root) return { undo: function () { }, failed: [] };
     // Filtered on the resolved img.src, so a relative src (img/photo.jpg) is
@@ -2476,6 +2537,7 @@ window.addEventListener('load', function () {
         // La capture de CETTE slide est elle-meme isolee : une ressource que WebKit
         // refuse de charger (voir pmInlineImages) ne doit plus faire echouer les
         // 21 autres slides, seulement celle-ci, qui est alors omise du fichier.
+        var undoShadows = PM_IS_WEBKIT ? pmWebkitShadows(active) : function () { };
         var img = null, slideErr = null;
         // fontEmbedCSS hands html-to-image the base64 Lato directly, so it never
         // walks the stylesheets to find fonts. That walk fetched each @import of
@@ -2491,6 +2553,7 @@ window.addEventListener('load', function () {
           undoMaps();
           inlined.undo();
           undoFreeze();
+          undoShadows();
         }
         if (slideErr) {
           failedSlides.push(chapter);
@@ -3156,7 +3219,7 @@ window.addEventListener('load', function () {
       }
       var sv = getSaves()[prevV];
       // un texte identique à la page publiée ne compte pas comme retouche
-      if (ds && ds.text) Object.keys(ds.text).forEach(function (k) { var el = resolve(k); if (el && el.innerHTML === ds.text[k]) delete ds.text[k]; });
+      if (ds && ds.text) Object.keys(ds.text).forEach(function (k) { var el = resolve(k); if (el && pmSameHtml(el.innerHTML, ds.text[k])) delete ds.text[k]; });
       if (!isBlankState(ds) && !(sv && sameState(sv, ds))) offerRestore(ds, prevV);
       else if (ds && isBlankState(ds)) { try { localStorage.removeItem('pm:draft:' + deckKey); } catch (x) { } }
       window.addEventListener('beforeunload', function (e) { if (window.__ayLangCarry && !Object.keys(state.text).length) return; if (isDirty()) { e.preventDefault(); e.returnValue = ''; } });
