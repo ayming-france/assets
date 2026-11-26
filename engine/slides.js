@@ -199,7 +199,7 @@ function ayT(key) {
 
 
 // Un export (voir pmCapture) rejoue tout le deck dans un iframe hors ecran a
-// 1920x1080 pour obtenir une geometrie fixe. Ce clone reinitialise TOUT le
+// 1280x720 pour obtenir une geometrie fixe. Ce clone reinitialise TOUT le
 // moteur, y compris ce bloc Umami plus bas : sans ce marqueur, chaque export
 // enverrait une session fantome (page vue humaine, evenements deck_*) au
 // tableau de bord reel. Lu via window.frameElement, seul moyen pour un
@@ -2479,11 +2479,11 @@ window.addEventListener('load', function () {
       + (window.PM_LATO_FONTFACE_CSS || '');
     document.head.appendChild(st);
     var keep = currentSlide, out = [], visible = [], _ac = window.animateCounter, failedImages = [], failedSlides = [];
-    // pmCapture runs inside pmOffscreenClone's 1920x1080 iframe (see
+    // pmCapture runs inside pmOffscreenClone's 1280x720 iframe (see
     // pmExportPptx/pmExportPdf), a REAL window of that size, not the rep's
     // own. fitSlide lays content out for it exactly like it would for any
     // other window, so reading vw/vh here still matches what was just
-    // rendered, it is simply always 1920x1080 now, page aspect always 16:9
+    // rendered, it is simply always 1280x720 now, page aspect always 16:9
     // regardless of the rep's real browser window.
     var vw = Math.round(window.innerWidth), vh = Math.round(window.innerHeight);
     // Stat counters (animateIntroCounters) re-run on each slide entry and count
@@ -2727,27 +2727,30 @@ window.addEventListener('load', function () {
     setTimeout(function () { card.remove(); }, 3500); // cette carte-ci, jamais celle d'un export lancé entre-temps
   }
   // Rend chaque slide comme si la fenetre du commercial faisait exactement
-  // 1920x1080, quelle que soit sa vraie fenetre (portable sans plein ecran,
+  // 1280x720, quelle que soit sa vraie fenetre (portable sans plein ecran,
   // barre de favoris, ecran 16:10...). window.innerWidth est en lecture
   // seule, et le redefinir ne tromperait que le calcul de fitSlide lui-meme :
   // le reste de la mise en page (media queries, unites vw, largeur du rail de
   // navigation) resterait cale sur la vraie fenetre, exactement le rognage /
   // la mauvaise echelle que pmCapture met deja en garde plus haut a propos
   // d'une taille figee en dur. Un iframe hors ecran donne une VRAIE fenetre
-  // 1920x1080 a tous les etages (fitSlide ET le CSS), sans jamais toucher a
+  // 1280x720 a tous les etages (fitSlide ET le CSS), sans jamais toucher a
   // l'ecran du commercial : rien n'y bouge, l'export entier se deroule dans
-  // ce clone jetable, detruit qu'il reussisse ou non.
+  // ce clone jetable, detruit qu'il reussisse ou non. 1280x720 est la fenetre
+  // de l'export serveur (deck.pdf), donc les deux exports cadrent pareil : a
+  // 1920x1080, fitSlide plafonne a son echelle de design (1,2) et une slide
+  // legere ne remplissait plus la page.
   function pmOffscreenClone() {
     return new Promise(function (resolve, reject) {
       var ifr = document.createElement('iframe');
       ifr.setAttribute('data-pm-offscreen', '1');
       ifr.setAttribute('aria-hidden', 'true');
       ifr.tabIndex = -1;
-      ifr.style.cssText = 'position:fixed;top:0;left:-10000px;width:1920px;height:1080px;border:0;pointer-events:none;';
+      ifr.style.cssText = 'position:fixed;top:0;left:-10000px;width:1280px;height:720px;border:0;pointer-events:none;';
       var settled = false;
       var to = setTimeout(function () {
         if (settled) return; settled = true; ifr.remove();
-        reject(new Error('la fenetre de capture 1920x1080 ne repond pas'));
+        reject(new Error('la fenetre de capture 1280x720 ne repond pas'));
       }, 20000);
       ifr.onerror = function () {
         if (settled) return; settled = true; clearTimeout(to); ifr.remove();
@@ -2778,7 +2781,7 @@ window.addEventListener('load', function () {
       })();
       // Copie exacte du DOM actuel (edits de personnalisation, slides masquees
       // comprises, puisque cet etat vit deja dans le DOM) : le moteur redemarre
-      // dedans, a une vraie taille 1920x1080.
+      // dedans, a une vraie taille 1280x720.
       // Sans loading="lazy" ni decoding="async" : la copie est hors ecran, WebKit n'y
       // charge jamais une image differee (logos partenaires a 0 px, grille vide), et
       // une image decodee a part manque a l'instantane que peint html-to-image.
