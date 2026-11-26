@@ -2165,7 +2165,11 @@ window.addEventListener('load', function () {
         if (!w || !h) continue;
         svg.setAttribute('width', w);
         svg.setAttribute('height', h);
-        svg.style.cssText = 'width:' + w + 'px;height:' + h + 'px;flex:none;margin:' + cs.margin + ';vertical-align:' + cs.verticalAlign + ';display:' + (cs.display === 'inline' ? 'inline-block' : cs.display) + ';';
+        // The class that placed the img (.implantation-eu shifts the Europe map up
+        // 122px inside its cropped box) stays behind on the removed img, so its
+        // transform is copied too, or the map drops and its bottom is clipped.
+        svg.style.cssText = 'width:' + w + 'px;height:' + h + 'px;flex:none;margin:' + cs.margin + ';vertical-align:' + cs.verticalAlign + ';display:' + (cs.display === 'inline' ? 'inline-block' : cs.display) + ';'
+          + (cs.transform && cs.transform !== 'none' ? 'transform:' + cs.transform + ';transform-origin:' + cs.transformOrigin + ';' : '');
         img.replaceWith(svg);
         restore.push({ img: img, svg: svg });
       } catch (e) { }
