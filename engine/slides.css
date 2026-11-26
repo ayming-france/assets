@@ -151,11 +151,6 @@
       /* Marge sous le titre de slide, isolée pour la surcharger par deck sans dupliquer 50px. */
       --slide-title-mb: 50px;
 
-      /* Seam de théming : --tool-accent, --map-color, --drive-color, --collecte-color
-         et --acciline-color sont consommés plus bas SANS défaut, volontairement. Aucun
-         deck ni slides.js ne les définit aujourd'hui, les règles consommatrices tombent
-         donc en valeur initiale, et poser un défaut ici changerait le rendu live
-         (vérifié le 11 septembre 2026). À instruire à part avant toute déclaration. */
     }
 
     /* Palette Acciline+ : identique à Ayming pour l'instant. Cette section reçoit les
@@ -210,16 +205,6 @@
       transform: translateX(0);
     }
 
-    .deck-help .deck-help-tour {
-      cursor: pointer;
-      text-decoration: underline;
-      text-underline-offset: 2px;
-      /* .deck-help est un bandeau d'aide non cliquable (pointer-events: none) :
-         seul ce lien reprend les evenements, sinon la souris passe au travers et
-         atterrit sur la slide. */
-      pointer-events: auto;
-    }
-    .deck-help .deck-help-tour:hover { color: var(--blue-accent); }
 
     .nav-toggle {
       position: absolute;
@@ -497,15 +482,7 @@
       background-clip: text;
     }
 
-    .title-light {
-      font-weight: 400;
-      color: var(--blue-accent);
-    }
 
-    .title-bold {
-      font-weight: 700;
-      color: var(--blue-accent);
-    }
 
     .slide-subtitle {
       font-size: 18px;
@@ -629,27 +606,8 @@
       display: block;
     }
 
-    .image-container .image-placeholder {
-      width: 100%;
-      height: 100%;
-      background: linear-gradient(135deg, var(--bg-subtle) 0%, var(--bg-light) 100%);
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-    }
 
-    .image-placeholder-icon {
-      width: 50px;
-      height: 50px;
-      margin-bottom: 12px;
-      color: var(--text-light);
-    }
 
-    .image-placeholder-text {
-      font-size: 13px;
-      color: var(--text-light);
-    }
 
     .floating-badge {
       position: absolute;
@@ -975,24 +933,8 @@
       display: block;
     }
 
-    .value-image-placeholder {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      color: var(--text-light);
-    }
 
-    .value-image-placeholder svg {
-      width: 60px;
-      height: 60px;
-      margin-bottom: 15px;
-      opacity: 0.5;
-    }
 
-    .value-image-placeholder span {
-      font-size: 14px;
-    }
 
     /* ===== PROCESS TIMELINE ===== */
     .process-timeline {
@@ -1291,13 +1233,6 @@
       line-height: 1.7;
     }
 
-    .quote-block .quote-author {
-      margin-top: 18px;
-      font-style: normal;
-      font-weight: 600;
-      color: var(--text-gray);
-      font-size: 14px;
-    }
 
     /* ===== IDEAL WORLD CARDS ===== */
     .ideal-card .card-image {
@@ -1989,19 +1924,7 @@
     }
 
     /* ===== CTA BOX ===== */
-    .cta-box {
-      background: linear-gradient(90deg, var(--gradient-blue-start), var(--gradient-green-end));
-      border-radius: 12px;
-      padding: 24px 40px;
-      margin-top: 20px;
-    }
 
-    .cta-text {
-      font-size: 20px;
-      font-weight: 600;
-      color: white;
-      text-align: center;
-    }
 
     /* ===== FEATURE GRID (3 items) ===== */
     .feature-grid-3 {
@@ -2089,12 +2012,6 @@
     .saas-tool-logo img {
       height: 100%; width: auto; object-fit: contain;
     }
-    .saas-bl {
-      background: var(--blue-dark); color: white;
-      padding: 10px 18px; border-radius: 20px;
-      font-size: 12px; font-weight: 600; text-align: center;
-      line-height: 1.4; min-width: 120px;
-    }
     .saas-tool-group-label {
       text-align: center; margin-top: 40px;
       font-size: 15px; font-weight: 600; color: var(--text-gray);
@@ -2141,12 +2058,6 @@
     
     /* ===== OVERVIEW TITLE LOGO (intro slides only) ===== */
 
-    .overview-logo {
-      height: 120px; margin-bottom: 50px;
-    }
-    .overview-logo img {
-      height: 100%; width: auto; object-fit: contain;
-    }
 
     
     /* ===== STRUGGLES CARDS ===== */
@@ -2189,21 +2100,6 @@
 
     /* ===== VALUE DETAIL HEADER ===== */
 
-    .vd-header {
-      display: flex; align-items: center; gap: 16px;
-      margin-bottom: 45px; width: 100%; max-width: 1000px;
-    }
-    .vd-header .vd-pip {
-      width: 48px; height: 48px; border-radius: 14px;
-      display: flex; align-items: center; justify-content: center;
-      color: white; flex-shrink: 0;
-    }
-    .vd-header .vd-pip svg { width: 24px; height: 24px; }
-    .vd-header h2 {
-      font-size: 36px; font-weight: 700; line-height: 1.2;
-      background: linear-gradient(90deg, var(--gradient-blue-start), var(--gradient-green-end));
-      -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
-    }
 
     /* Raw images (e.g. Acciline+) with baked-in styling: no box, use drop-shadow */
     .value-image-raw {
@@ -2261,17 +2157,6 @@
     .dual-panel .panel-desc {
       font-size: 14px; color: var(--text-gray); line-height: 1.5; margin-bottom: 16px;
     }
-    .dual-panel-features {
-      list-style: none; display: flex; flex-direction: column; gap: 7px; margin-bottom: 0;
-    }
-    .dual-panel-features li {
-      display: flex; align-items: center; gap: 8px;
-      font-size: 12px; color: var(--text-dark); font-weight: 500;
-    }
-    .dual-panel-features li::before {
-      content: ''; width: 6px; height: 6px; border-radius: 50%;
-      background: var(--acciline-color); flex-shrink: 0;
-    }
     .dual-panel-grid {
       display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 0;
     }
@@ -2321,7 +2206,6 @@
       object-fit: cover; border-radius: 14px; margin-bottom: 20px;
       filter: drop-shadow(0 6px 16px rgba(0,0,0,0.10));
       image-rendering: auto;
-      -webkit-image-rendering: auto;
     }
     .icp-card h3 { font-size: 18px; font-weight: 700; margin-bottom: 10px; }
     .icp-card p { font-size: 13px; color: var(--text-gray); line-height: 1.6; max-width: 300px; }
@@ -2341,74 +2225,8 @@
     .slide.active .icp-card:nth-child(3) { animation-delay: 0.5s; }
 
     /* Visual placeholder for tools without screenshots */
-    .vd-visual-block {
-      width: 100%;
-      max-width: 440px;
-      aspect-ratio: 4/3;
-      border-radius: 20px;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      position: relative;
-      overflow: hidden;
-      border: 1px solid var(--bg-subtle);
-    }
-    .vd-visual-block::before {
-      content: '';
-      position: absolute;
-      inset: 0;
-      opacity: 0.06;
-      background: var(--tool-accent);
-    }
-    .vd-visual-block .vd-vis-header {
-      position: absolute; top: 0; left: 0; right: 0;
-      height: 38px;
-      background: var(--tool-accent);
-      display: flex; align-items: center; padding: 0 14px; gap: 6px;
-    }
-    .vd-visual-block .vd-vis-dot {
-      width: 8px; height: 8px; border-radius: 50%;
-      background: rgba(255,255,255,0.35);
-    }
-    .vd-visual-block .vd-vis-bar {
-      width: 80px; height: 8px; border-radius: 4px;
-      background: rgba(255,255,255,0.25); margin-left: auto;
-    }
-    .vd-visual-block .vd-vis-icon {
-      margin-top: 20px;
-    }
-    .vd-visual-block .vd-vis-icon svg {
-      width: 72px; height: 72px;
-      color: var(--tool-accent);
-      opacity: 0.2;
-    }
-    .vd-visual-block .vd-vis-rows {
-      display: flex; flex-direction: column; gap: 8px;
-      padding: 0 40px; width: 100%; margin-top: 20px;
-    }
-    .vd-visual-block .vd-vis-row {
-      height: 8px; border-radius: 4px;
-      background: var(--tool-accent);
-      opacity: 0.1;
-    }
-    .vd-visual-block .vd-vis-row:nth-child(2) { width: 75%; }
-    .vd-visual-block .vd-vis-row:nth-child(3) { width: 60%; }
-    .vd-visual-block .vd-vis-row:nth-child(4) { width: 85%; }
 
     /* Tool-specific glow colors */
-    .vd-visual-block.glow-map {
-      box-shadow: 0 0 50px 15px rgba(17,169,230,0.15), 0 8px 30px rgba(0,0,0,0.08);
-    }
-    .vd-visual-block.glow-drive {
-      box-shadow: 0 0 50px 15px rgba(10,179,140,0.15), 0 8px 30px rgba(0,0,0,0.08);
-    }
-    .vd-visual-block.glow-collecte {
-      box-shadow: 0 0 50px 15px rgba(232,147,12,0.15), 0 8px 30px rgba(0,0,0,0.08);
-    }
-    .vd-visual-block.glow-acciline {
-      box-shadow: 0 0 50px 15px rgba(230,57,70,0.15), 0 8px 30px rgba(0,0,0,0.08);
-    }
 
     
     /* ===== TOOL DETAIL (APP CARDS) ===== */
@@ -2489,57 +2307,18 @@
       display: grid; grid-template-columns: 1fr 60px 1fr;
       gap: 0; width: 100%; max-width: 1050px; align-items: start;
     }
-    .eco-col { display: flex; flex-direction: column; gap: 14px; }
-    .eco-col-header {
-      font-size: 11px; font-weight: 700; letter-spacing: 2px;
-      text-transform: uppercase; color: var(--text-light);
-      padding-bottom: 12px; border-bottom: 2px solid var(--bg-subtle); margin-bottom: 4px;
-    }
     .eco-pill {
       display: flex; align-items: center; gap: 14px;
       padding: 16px 18px; background: var(--bg-white);
       border: 1px solid var(--bg-subtle); border-radius: 12px;
       box-shadow: var(--shadow-sm);
     }
-    .eco-pip {
-      width: 34px; height: 34px; border-radius: 9px;
-      display: flex; align-items: center; justify-content: center;
-      flex-shrink: 0; color: white;
-    }
-    .eco-pip svg { width: 17px; height: 17px; }
     .eco-pill strong { font-size: 14px; font-weight: 600; }
     .eco-pill span { font-size: 12px; color: var(--text-gray); }
-    .eco-note {
-      padding: 12px 16px; background: var(--bg-light); border-radius: 8px;
-      font-size: 12px; color: var(--text-gray); line-height: 1.6;
-      margin-top: 4px; border-left: 3px solid var(--bg-subtle);
-    }
-    .eco-mid {
-      display: flex; flex-direction: column; align-items: center;
-      justify-content: center; padding-top: 50px; gap: 4px;
-    }
-    .eco-mid .conn { width: 1px; height: 30px; background: var(--bg-subtle); }
-    .eco-mid .arr { color: var(--text-light); font-size: 18px; }
     .eco-who-row {
       display: grid; grid-template-columns: repeat(4, 1fr);
       gap: 16px; width: 100%; max-width: 1050px; margin-top: 36px;
     }
-    .eco-who-title {
-      grid-column: 1 / -1; font-size: 11px; font-weight: 700;
-      letter-spacing: 2px; text-transform: uppercase; color: var(--text-light);
-      padding-bottom: 10px; border-bottom: 2px solid var(--bg-subtle); margin-bottom: 2px;
-    }
-    .who-card {
-      padding: 16px; background: var(--bg-white);
-      border: 1px solid var(--bg-subtle); border-radius: 10px; box-shadow: var(--shadow-sm);
-    }
-    .who-card strong { font-size: 13px; display: block; margin-bottom: 8px; }
-    .who-card .pills { display: flex; gap: 5px; flex-wrap: wrap; }
-    .who-card .pill { font-size: 10px; font-weight: 700; padding: 3px 10px; border-radius: 6px; letter-spacing: 0.5px; }
-    .pill-map { background: rgba(17,169,230,0.1); color: var(--map-color); }
-    .pill-drive { background: rgba(10,179,140,0.1); color: var(--drive-color); }
-    .pill-collecte { background: rgba(232,147,12,0.1); color: var(--collecte-color); }
-    .pill-acciline { background: rgba(230,57,70,0.1); color: var(--acciline-color); }
 
     
     /* ===== SECTION DIVIDER ===== */
@@ -2627,14 +2406,6 @@
     }
     .about-highlight {
       text-align: center;
-    }
-    .about-highlight-value {
-      font-size: 32px; font-weight: 700;
-      background: var(--gradient-brand-horizontal);
-      -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
-    }
-    .about-highlight-label {
-      font-size: 12px; color: var(--text-light); margin-top: 4px;
     }
     .about-right {
       position: relative; overflow: hidden;
@@ -2865,9 +2636,6 @@
 }
 .end-row {
   display: flex; align-items: flex-start; gap: 12px;
-}
-.end-warning {
-  display: flex; justify-content: center;
 }
 .end-arrow {
   color: var(--gradient-green-end); font-size: 1rem;
@@ -3134,7 +2902,7 @@
   width: 30px;
   height: 30px;
   border-radius: 9px;
-  background: var(--brand-horizontal, linear-gradient(90deg, var(--gradient-blue-start), var(--gradient-green-end)));
+  background: var(--gradient-brand-horizontal);
   color: var(--tint-white);
   display: flex;
   align-items: center;

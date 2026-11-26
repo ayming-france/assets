@@ -13,8 +13,8 @@ var AY_TOKENS = {
   'bg-white': '#ffffff', // blanc de surface, identique au jeton CSS --bg-white
   'tint-white': '#fff', // blanc court, identique au jeton CSS --tint-white
   'tint-amber': '#fbbf24', // ambre, identique au jeton CSS --tint-amber
-  'collecte-color': '#e8930c', // orange Collecte, identique au defaut CSS --collecte-color
-  'acciline-color': '#e63946', // rouge Acciline+, identique au defaut CSS --acciline-color
+  'collecte-color': '#e8930c', // orange Collecte (aucune variable CSS ne la porte)
+  'acciline-color': '#e63946', // rouge Acciline+ (aucune variable CSS ne la porte)
   'ui-ink': '#13324d', // texte principal du panneau et de la fenetre de notes
   'ui-navy': '#003d79', // bandeaux et liens forts (toast, en-tete, dlbtn)
   'ui-navy-title': '#0e2438', // titre de boite de dialogue
@@ -78,6 +78,13 @@ var AY_TOKENS = {
   'deco-purple': '#8b5cf6', // confettis
   'deco-teal': '#7fdcc4', // confettis
 };
+
+// Échappement HTML et format du lien ?pm=, partagés par tous les blocs du moteur :
+// une seule définition, que la slide Partenaires, l'éditeur, le partage et le
+// changement de langue appellent.
+function ayEsc(t) { return String(t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+function ayPmEncode(st) { return btoa(unescape(encodeURIComponent(JSON.stringify(st)))); }
+function ayPmDecode(s) { return JSON.parse(decodeURIComponent(escape(atob(s)))); }
 
 // Table de chaines de la chrome du moteur (bandeau de confidentialite, rappels
 // clavier, et toute autre chaine de chrome a venir). Portee module comme
@@ -234,13 +241,15 @@ if (PM_OFFSCREEN) {
       'accidents-tiers', 'accompagnement-controle-urssaf',
       'aides-apprentissage', 'air-liquide-cotizaciones',
       'alstom-defensa-propuesta', 'alstom-tratamiento-datos',
-      'charges-sociales-spain', 'collecte-et-traitement-des-arrets',
-      'cotisations-atmp', 'cotizacion-at-ep',
-      'declarer-un-accident-du-travail', 'duerp', 'ecosystem-digital',
-      'en-contribution-rate-review', 'es-cotizaciones-sociales',
-      'es-revision-tipo-cotizacion', 'gestion-des-atmp',
-      'ij-activite-non-autorisee', 'maitrise-des-charges-sociales',
-      'maitrise-des-ijss', 'offre-essentiel', 'pilotage-arrets-longue-duree',
+      'charges-sociales-europe', 'charges-sociales-spain',
+      'charges-sociales-zendsn', 'charges-sociales-zendsn-court',
+      'collecte-et-traitement-des-arrets', 'cotisations-atmp',
+      'cotizacion-at-ep', 'declarer-un-accident-du-travail', 'duerp',
+      'ecosystem-digital', 'en-contribution-rate-review',
+      'es-cotizaciones-sociales', 'es-revision-tipo-cotizacion',
+      'gestion-des-atmp', 'ij-activite-non-autorisee',
+      'maitrise-des-charges-sociales', 'maitrise-des-ijss', 'offre-essentiel',
+      'pilotage-arrets-longue-duree',
       'questionnaires-de-maladie-professionnelle',
       'rattrapage-visites-medicales', 'recuperer-ij', 'remboursements-ijss',
       'veille-net-entreprises', 'visites-medicales'
@@ -277,10 +286,11 @@ if (PM_OFFSCREEN) {
     function _firePv() {
       if (_pv) return; _pv = true;
       _sig.forEach(function (ev) { window.removeEventListener(ev, _firePv, true); });
-      (function go() {
+      // Umami bloqué (bloqueur de pub, réseau) : on cesse d'attendre après 15 s.
+      (function go(n) {
         if (window.umami && window.umami.track) { try { window.umami.track(); } catch (e) {} }
-        else setTimeout(go, 200);
-      })();
+        else if (n < 75) setTimeout(function () { go(n + 1); }, 200);
+      })(0);
     }
     _sig.forEach(function (ev) { window.addEventListener(ev, _firePv, true); });
     var _dw = 0, _iv = setInterval(function () {
@@ -393,15 +403,10 @@ const PARTNERS_SLIDE = {
     if (document.querySelector('section[data-shared="partenaires"]')) return;
     var clientsIdx = Array.prototype.indexOf.call(document.querySelectorAll('.slide'), clients);
 
-    function esc(t) {
-      return String(t).replace(/[&<>"]/g, function (c) {
-        return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c];
-      });
-    }
 
     var pills = PARTNERS_SLIDE.filters.map(function (f, i) {
       return '<button type="button" class="pfilter' + (i === 0 ? ' on' : '') +
-        '" data-m="' + f[0] + '">' + esc(f[1]) + '</button>';
+        '" data-m="' + f[0] + '">' + ayEsc(f[1]) + '</button>';
     }).join('');
 
     var tiles = PARTNERS_SLIDE.items.map(function (it) {
@@ -411,13 +416,13 @@ const PARTNERS_SLIDE = {
       // Le nom sert de repli visible : un logo introuvable laisse une tuile
       // lisible au lieu d'un cadre vide.
       var img = it.f
-        ? '<img src="' + PARTNERS_SLIDE.base + it.f + '" alt="' + esc(it.n) + '"' +
+        ? '<img src="' + PARTNERS_SLIDE.base + it.f + '" alt="' + ayEsc(it.n) + '"' +
           (it.c ? ' class="' + it.c + '"' : '') + ' loading="lazy" decoding="async"' +
           ' onerror="var p=this.parentNode;this.remove();if(p)p.classList.add(\'no-logo\')">'
         : '';
       return '<div class="partner-tile' + (it.f ? '' : ' no-logo') + '" data-m="' + it.m.join(' ') +
-        '" title="' + esc(it.n) + '">' + img +
-        '<span class="partner-name">' + esc(it.n) + '</span></div>';
+        '" title="' + ayEsc(it.n) + '">' + img +
+        '<span class="partner-name">' + ayEsc(it.n) + '</span></div>';
     }).join('');
 
     var sec = document.createElement('section');
@@ -425,7 +430,7 @@ const PARTNERS_SLIDE = {
     sec.setAttribute('data-chapter', 'partenaires');
     sec.setAttribute('data-shared', 'partenaires');
     sec.innerHTML =
-      '<div class="slide-inner"><h1 class="slide-title">' + esc(PARTNERS_SLIDE.title) + '</h1>' +
+      '<div class="slide-inner"><h1 class="slide-title">' + ayEsc(PARTNERS_SLIDE.title) + '</h1>' +
       '<div class="partners-filters">' + pills + '</div>' +
       '<div class="partners-count"></div>' +
       '<div class="partners-grid">' + tiles + '</div></div>' +
@@ -734,7 +739,7 @@ function fitSlide() {
     // precede l'echelle dans la composition, son amplitude est donc divisee par
     // le facteur pour donner le deplacement voulu a l'ecran.
     var tf = 'scale(' + scale + ')';
-    if (slide.classList.contains('slide-introduction') || slide.dataset.fitTop === '1') {
+    if (slide.classList.contains('slide-introduction')) {
       var renderedTop = oy + (minT - oy) * scale - slide.getBoundingClientRect().top;
       if (renderedTop > 0.5) tf += ' translateY(' + (-renderedTop / scale) + 'px)';
     }
@@ -808,78 +813,25 @@ function animateCounter(element, target, suffix, duration = 800) {
   requestAnimationFrame(update);
 }
 
-// Confetti (conditional: only runs if canvas exists)
-function launchConfetti() {
-  const canvas = document.getElementById('confetti-canvas');
-  if (!canvas) return;
-  const ctx = canvas.getContext('2d');
-  canvas.width = window.innerWidth;
-  canvas.height = window.innerHeight;
-  const colors = [AY_TOKENS['blue-primary'],AY_TOKENS['gradient-green-end'],AY_TOKENS['collecte-color'],AY_TOKENS['acciline-color'],AY_TOKENS['tint-amber'],AY_TOKENS['deco-purple'],AY_TOKENS['bg-white']];
-  const pieces = [];
-  for (let i = 0; i < 400; i++) {
-    pieces.push({
-      x: Math.random() * canvas.width,
-      y: Math.random() * canvas.height - canvas.height,
-      w: Math.random() * 10 + 5,
-      h: Math.random() * 6 + 3,
-      color: colors[Math.floor(Math.random() * colors.length)],
-      vx: (Math.random() - 0.5) * 3,
-      vy: Math.random() * 2 + 1,
-      rot: Math.random() * 360,
-      rv: (Math.random() - 0.5) * 8,
-      opacity: 1
-    });
-  }
-  let frame = 0;
-  function draw() {
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    let alive = false;
-    pieces.forEach(p => {
-      if (p.opacity <= 0) return;
-      alive = true;
-      p.x += p.vx; p.y += p.vy; p.vy += 0.03; p.rot += p.rv;
-      if (frame > 300) p.opacity -= 0.008;
-      ctx.save();
-      ctx.translate(p.x, p.y);
-      ctx.rotate(p.rot * Math.PI / 180);
-      ctx.globalAlpha = Math.max(0, p.opacity);
-      ctx.fillStyle = p.color;
-      ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
-      ctx.restore();
-    });
-    frame++;
-    if (alive) requestAnimationFrame(draw); else ctx.clearRect(0, 0, canvas.width, canvas.height);
-  }
-  draw();
-}
-
-// Easter eggs (conditional: only if elements with data-trigger-slide exist)
-// HTML contract: <div id="easter-egg-xxx" data-trigger-slide="5" data-confetti="true">
-const eggElements = document.querySelectorAll('[data-trigger-slide]');
-const eggMap = {};
-eggElements.forEach(el => { eggMap[el.dataset.triggerSlide] = el; });
-function closeAllEggs() { eggElements.forEach(el => el.classList.remove('visible')); }
-function anyEggOpen() { return Array.from(eggElements).some(el => el.classList.contains('visible')); }
-eggElements.forEach(el => el.addEventListener('click', () => el.classList.remove('visible')));
-
-function triggerEasterEgg() {
-  // Match by data-slide (ecosystem) or data-chapter (offer decks)
-  const ds = slides[currentSlide].dataset.slide || slides[currentSlide].dataset.chapter;
-  const egg = eggMap[ds];
-  if (!egg) return;
-  if (egg.dataset.confetti) launchConfetti();
-  egg.classList.toggle('visible');
+// Une touche n'est pas un raccourci du deck quand elle sert déjà ailleurs : saisie dans
+// un champ, un curseur ou un texte éditable, ou raccourci du navigateur (Cmd/Ctrl/Alt).
+// Un bouton qui garde le focus après un clic laisse passer les flèches. Seul test pour tous les gestionnaires clavier du moteur.
+function ayKeyIgnored(e) {
+  if (e.metaKey || e.ctrlKey || e.altKey) return true;
+  var t = e.target;
+  // Une fenêtre du moteur ouverte (choix des slides, partage, confirmation) garde ses touches.
+  return !!(t && t.nodeType === 1 && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || t.closest('.pm-ovl')));
 }
 
 // Keyboard navigation
 document.addEventListener('keydown', e => {
-  if (anyEggOpen()) { closeAllEggs(); return; }
+  if (ayKeyIgnored(e)) return;
+  // Espace sur un bouton ou un lien au focus appuie dessus, sans changer de slide.
+  if (e.key === ' ' && e.target && e.target.closest && e.target.closest('button, a[href], [role="button"]')) return;
   switch(e.key) {
     case 'ArrowRight': case ' ': e.preventDefault(); nextSlide(); break;
     case 'ArrowLeft': prevSlide(); break;
     case 'f': case 'F': toggleFullscreen(); break;
-    case 'e': case 'E': if (eggElements.length) triggerEasterEgg(); break;
     case 'p': case 'P': { const pp = document.querySelector('.pdf-popover'); if (pp) pp.classList.toggle('visible'); break; }
     case 'Home': goToSlide(0); break;
     case 'End': goToSlide(totalSlides - 1); break;
@@ -944,12 +896,14 @@ document.addEventListener('keydown', e => {
     var cur = ayLang();
     var names = { fr: 'Français', es: 'Español', en: 'English' };
     function carrySearch() {
-      var m = /[?&]pm=([^&]*)/.exec(location.search);
-      if (!m) return '';
+      // Lu comme le lit l'éditeur (URLSearchParams, même décodage) : un format de lien
+      // qui change change ici aussi.
       try {
-        var st = JSON.parse(decodeURIComponent(escape(atob(decodeURIComponent(m[1])))));
+        var raw = new URLSearchParams(location.search).get('pm');
+        if (!raw) return '';
+        var st = ayPmDecode(raw);
         st.text = {};
-        return '?pm=' + encodeURIComponent(btoa(unescape(encodeURIComponent(JSON.stringify(st)))));
+        return '?pm=' + encodeURIComponent(ayPmEncode(st));
       } catch (e) { return ''; }
     }
     var box = document.createElement('div');
@@ -1167,11 +1121,12 @@ window.addEventListener('load', function () {
   // read carries. Clear the first name older engines stored, and ignore the
   // "?by=" of links sent before that change.
   try { localStorage.removeItem('ay-rep'); sessionStorage.removeItem('ay-by'); } catch (e) {}
-  (function ayIdentify() {
+  // Sans Umami (deck hors TRACKED, bloqueur de pub) on cesse d'attendre après 15 s.
+  (function ayIdentify(n) {
     if (PM_OFFSCREEN || !AY_RECIPIENT) return;
     if (window.umami && window.umami.identify) { try { window.umami.identify(AY_RECIPIENT, { role: AY_ROLE }); } catch (e) {} }
-    else setTimeout(ayIdentify, 300);
-  })();
+    else if (n < 50) setTimeout(function () { ayIdentify(n + 1); }, 300);
+  })(0);
   // Un deck traduit sert chaque langue dans un sous-dossier du meme depot :
   // l'evenement porte le depot comme deck et la langue a part, pour que les
   // versions se comptent ensemble et se filtrent par langue.
@@ -1202,22 +1157,6 @@ window.addEventListener('load', function () {
     function close() { ov.remove(); }
     ov.querySelector('.pm-dlg-cancel').addEventListener('click', close);
     ov.querySelector('.pm-dlg-ok').addEventListener('click', function () { close(); onYes(); });
-    ov.addEventListener('click', function (e) { if (e.target === ov) close(); });
-  }
-  // Styled text-input dialog (replaces the native window.prompt for sharing).
-  function promptDialog(msg, placeholder, okLabel, onConfirm) {
-    var ov = document.createElement('div'); ov.className = 'pm-ovl';
-    ov.innerHTML = '<div class="pm-dlg"><div class="pm-dlg-msg"></div><input class="pm-dlg-input" type="text"><div class="pm-dlg-btns"><button class="pm-dlg-cancel">Annuler</button><button class="pm-dlg-ok pm-dlg-go"></button></div></div>';
-    ov.querySelector('.pm-dlg-msg').textContent = msg;
-    var input = ov.querySelector('.pm-dlg-input'); input.placeholder = placeholder || '';
-    ov.querySelector('.pm-dlg-go').textContent = okLabel || 'Confirmer';
-    document.body.appendChild(ov);
-    setTimeout(function () { input.focus(); }, 50);
-    function close() { ov.remove(); }
-    function go() { var v = input.value.trim(); close(); onConfirm(v); }
-    ov.querySelector('.pm-dlg-cancel').addEventListener('click', close);
-    ov.querySelector('.pm-dlg-go').addEventListener('click', go);
-    input.addEventListener('keydown', function (e) { e.stopPropagation(); if (e.key === 'Enter') go(); else if (e.key === 'Escape') close(); });
     ov.addEventListener('click', function (e) { if (e.target === ov) close(); });
   }
   function ICO(p, s) { return '<svg xmlns="http://www.w3.org/2000/svg" width="' + (s || 15) + '" height="' + (s || 15) + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + p + '</svg>'; }
@@ -1279,6 +1218,28 @@ window.addEventListener('load', function () {
   function elName(el, key) { return el ? (el.tagName.toLowerCase() + (el.className ? '.' + String(el.className).split(' ')[0] : '')) : key; }
 
   var INLINE = { STRONG: 1, EM: 1, B: 1, I: 1, A: 1, SPAN: 1, BR: 1, SUP: 1, SUB: 1, SMALL: 1, U: 1, MARK: 1, ABBR: 1 };
+  // Une retouche arrive aussi d'un lien ?pm= que n'importe qui peut fabriquer : son HTML
+  // perd tout ce qui exécute du code (éléments actifs, attributs on*, schémas d'URL autres
+  // que web, mail, téléphone et image) avant d'entrer dans la page. Le texte, les balises
+  // de mise en forme, les classes et les icônes SVG du deck passent tels quels.
+  var PM_DROP = /^(script|style|iframe|frame|frameset|object|embed|applet|link|meta|base|form|input|button|select|textarea|template|noscript|foreignobject|animate|set|animatemotion|animatetransform|handler|portal|math)$/;
+  function pmClean(html) {
+    var t = document.createElement('template'); t.innerHTML = String(html);
+    (function walk(node) {
+      Array.prototype.slice.call(node.childNodes).forEach(function (c) {
+        if (c.nodeType === 8) { c.remove(); return; }
+        if (c.nodeType !== 1) return;
+        if (PM_DROP.test(c.localName.toLowerCase())) { c.remove(); return; }
+        Array.prototype.slice.call(c.attributes).forEach(function (a) {
+          var n = a.name.toLowerCase(), v = a.value.replace(/[\s\u0000-\u001f]/g, '');
+          if (/^on/.test(n) || n === 'srcdoc' || n === 'formaction' ||
+            (/^[a-z][a-z0-9+.\-]*:/i.test(v) && !/^(https?|mailto|tel):/i.test(v) && !/^data:image\/(png|jpe?g|gif|webp);/i.test(v))) c.removeAttribute(a.name);
+        });
+        walk(c);
+      });
+    })(t.content);
+    return t.innerHTML;
+  }
   function isTextLeaf(el) {
     if (el.closest('#pm-panel') || !(el.innerText || '').trim() || /^(IMG|SVG|CANVAS|INPUT|BUTTON)$/.test(el.tagName)) return false;
     for (var i = 0; i < el.children.length; i++) { var c = el.children[i]; if (!INLINE[c.tagName] && (c.innerText || '').trim()) return false; }
@@ -1293,7 +1254,7 @@ window.addEventListener('load', function () {
   }
 
   // ---- live state (auto-saved as draft; named saves are snapshots) ----
-  function pmAttr(t) { return String(t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function pmAttr(t) { return ayEsc(t); }
   function blank() { return { text: {}, masked: [], opacity: {}, slidesHidden: [], pub: {} }; }
   // Empreinte du HTML publié sous chaque retouche (state.pub), prise au moment de la
   // retouche : si le deck a changé ce bloc depuis, la retouche est signalée au rechargement.
@@ -1328,8 +1289,8 @@ window.addEventListener('load', function () {
   // UTF-8 safe base64 of the state -> a shareable "?pm=" link. The export
   // pipeline (and any viewer) replays it through applyState, so personalization
   // lives in the URL and is rendered headlessly without re-implementing it.
-  function pmEncode(st) { return btoa(unescape(encodeURIComponent(JSON.stringify(st)))); }
-  function pmDecode(s) { return JSON.parse(decodeURIComponent(escape(atob(s)))); }
+  function pmEncode(st) { return ayPmEncode(st); }
+  function pmDecode(s) { return ayPmDecode(s); }
   // Le lien ne porte pas state.pub : il ne sert qu'à signaler au commercial un texte
   // mis à jour sous ses retouches, et chaque caractère allonge un lien qu'un client mail peut couper.
   function pmLink() { var st = toStored(state); delete st.pub; return location.origin + location.pathname + '?pm=' + encodeURIComponent(pmEncode(st)); }
@@ -1419,7 +1380,7 @@ window.addEventListener('load', function () {
     if (selected === blk) { deselect(); return; }
     selectEl(blk);
   }, true);
-  document.addEventListener('click', function (e) { var a = e.target.closest('a[href]'); if (a) track('deck_link_click', { href: a.href, slide: slideIndex(a) }); });
+  document.addEventListener('click', function (e) { var a = e.target.closest('a[href]'); if (a && !a.hasAttribute('data-no-track')) track('deck_link_click', { href: a.href, slide: slideIndex(a) }); });
   // Dwell time per slide + deck-completed. When the active slide changes we log
   // how long the PREVIOUS slide was on screen (deck_slide_time), but only if it
   // was dwelt on >= 5s: below that is a glance, not a read, so it stays out of
@@ -1555,9 +1516,7 @@ window.addEventListener('load', function () {
     + '#pm-restore button{font:inherit;font-size:12px;border:0;border-radius:8px;padding:6px 12px;cursor:pointer;background:' + AY_TOKENS['tint-white'] + ';color:' + AY_TOKENS['ui-navy'] + '}#pm-restore button[data-r="0"]{background:transparent;color:' + AY_TOKENS['tint-white'] + ';box-shadow:inset 0 0 0 1px rgba(255,255,255,.45)}' +
     '.pm-toast{position:fixed;bottom:26px;left:50%;transform:translateX(-50%) translateY(10px);z-index:100000;background:' + AY_TOKENS['ui-navy'] + ';color:' + AY_TOKENS['tint-white'] + ';font-family:system-ui,Arial,sans-serif;font-size:13px;font-weight:600;padding:11px 20px;border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.28);opacity:0;transition:opacity .25s,transform .25s;pointer-events:none}.pm-toast.show{opacity:1;transform:translateX(-50%) translateY(0)}' +
     '.pm-ovl{position:fixed;inset:0;z-index:100000;background:rgba(8,24,44,.45);display:flex;align-items:center;justify-content:center;font-family:system-ui,Arial,sans-serif}.pm-dlg{background:' + AY_TOKENS['tint-white'] + ';border-radius:16px;padding:22px;max-width:340px;box-shadow:0 24px 70px rgba(0,0,0,.32)}.pm-dlg-msg{font-size:14px;color:' + AY_TOKENS['ui-ink'] + ';margin-bottom:18px;line-height:1.5}.pm-dlg-btns{display:flex;gap:10px;justify-content:flex-end}.pm-dlg button{font-size:13px;font-weight:700;border-radius:9px;padding:9px 18px;cursor:pointer;border:0}.pm-dlg-cancel{background:' + AY_TOKENS['ui-mist-1'] + ';color:' + AY_TOKENS['ui-slate-dark'] + '}.pm-dlg-ok{background:' + AY_TOKENS['ui-red'] + ';color:' + AY_TOKENS['tint-white'] + '}.pm-dlg-input{width:100%;box-sizing:border-box;border:1px solid ' + AY_TOKENS['ui-border'] + ';border-radius:9px;padding:10px 12px;font-size:14px;margin-bottom:16px;font-family:inherit}.pm-dlg-input:focus{outline:none;border-color:' + AY_TOKENS['gradient-blue-start'] + '}.pm-dlg-go{background:' + AY_TOKENS['gradient-blue-start'] + '!important;color:' + AY_TOKENS['tint-white'] + '!important}.pm-share{max-width:400px;padding:26px;text-align:left}.pm-share-icon{width:42px;height:42px;border-radius:12px;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,' + AY_TOKENS['blue-primary'] + ',' + AY_TOKENS['gradient-green-end'] + ');color:' + AY_TOKENS['tint-white'] + ';margin-bottom:15px}.pm-dlg-title{font-size:17px;font-weight:800;color:' + AY_TOKENS['ui-navy-title'] + ';margin-bottom:6px}.pm-dlg-sub{font-size:13px;color:' + AY_TOKENS['ui-slate'] + ';line-height:1.5;margin-bottom:16px}.pm-dlg-go:hover{filter:brightness(1.06)}.pm-dlg-cancel:hover{background:' + AY_TOKENS['ui-mist-2'] + '}.pm-ac-wrap{position:relative;margin-bottom:16px}.pm-ac-wrap .pm-dlg-input{margin-bottom:0}.pm-ac{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:2;background:' + AY_TOKENS['tint-white'] + ';border:1px solid ' + AY_TOKENS['ui-border'] + ';border-radius:10px;box-shadow:0 14px 32px rgba(8,24,44,.18);max-height:236px;overflow:auto;display:none}.pm-ac.on{display:block}.pm-ac-item{padding:9px 12px;cursor:pointer;border-bottom:1px solid ' + AY_TOKENS['ui-mist-1'] + ';font-size:14px;line-height:1.35;color:' + AY_TOKENS['ui-ink'] + '}.pm-ac-item:last-child{border-bottom:0}.pm-ac-item.hi,.pm-ac-item:hover{background:' + AY_TOKENS['ui-mist-4'] + '}.pm-ac-sub{display:block;font-size:12px;color:' + AY_TOKENS['ui-slate-sub'] + ';margin-top:1px}' +
-    '#pm-dlpop{position:fixed;bottom:58px;left:14px;z-index:100000;background:' + AY_TOKENS['tint-white'] + ';border-radius:12px;box-shadow:0 12px 40px rgba(2,30,60,.3);display:none;flex-direction:column;overflow:hidden;border:1px solid rgba(0,61,121,.08);font-family:system-ui,Arial,sans-serif}#pm-dlpop.show{display:flex}#pm-dlpop .pm-dlbtn{display:flex;align-items:center;gap:9px;padding:12px 18px;background:' + AY_TOKENS['tint-white'] + ';border:0;font-size:13px;font-weight:600;color:' + AY_TOKENS['ui-navy'] + ';cursor:pointer;white-space:nowrap}#pm-dlpop .pm-dlbtn:hover{background:' + AY_TOKENS['ui-mist-5'] + '}#pm-dlpop .pm-dlbtn+.pm-dlbtn{border-top:1px solid ' + AY_TOKENS['ui-mist-3'] + '}#pm-dlpop svg{vertical-align:-2px}' +
     '#pm-panel .pm-h{font-weight:800;font-size:14px;padding:13px 16px;display:flex;gap:8px;align-items:center;cursor:grab;background:linear-gradient(135deg,' + AY_TOKENS['ui-navy'] + ',' + AY_TOKENS['gradient-green-end'] + ');color:' + AY_TOKENS['tint-white'] + ';user-select:none}' +
-    '#pm-panel .pm-tag{background:rgba(255,255,255,.25);font-size:10px;padding:2px 8px;border-radius:20px;font-weight:700;margin-left:auto}' +
     '#pm-panel .pm-body{overflow:auto}#pm-panel .pm-acc{border-top:1px solid ' + AY_TOKENS['ui-mist-3'] + '}' +
     '#pm-panel .pm-achead{display:flex;align-items:center;gap:9px;padding:12px 16px;cursor:pointer;font-weight:700;font-size:13px;user-select:none}#pm-panel .pm-achead:hover{background:' + AY_TOKENS['ui-mist-6'] + '}#pm-panel .pm-acc.open>.pm-achead{color:' + AY_TOKENS['gradient-green-end'] + '}' +
     '#pm-panel .pm-achead .pm-count{margin-left:6px;color:' + AY_TOKENS['gradient-green-end'] + ';font-weight:700;font-size:11px}#pm-panel .pm-achead>svg:last-of-type{margin-left:auto;transition:transform .2s;opacity:.5}#pm-panel .pm-acc.open .pm-achead>svg:last-of-type{transform:rotate(180deg)}' +
@@ -1569,8 +1528,7 @@ window.addEventListener('load', function () {
     + '#pm-panel .pm-fmt button:hover:not(:disabled):not(.on){border-color:' + AY_TOKENS['gradient-blue-start'] + ';color:' + AY_TOKENS['gradient-blue-start'] + '}'
     + '#pm-panel .pm-fmt button.on{background:' + AY_TOKENS['gradient-blue-start'] + ';border-color:' + AY_TOKENS['gradient-blue-start'] + ';color:' + AY_TOKENS['tint-white'] + '}'
     + '#pm-panel .pm-fmt button:disabled{opacity:.4;cursor:default}' +
-    '#pm-panel .pm-row{display:flex;gap:8px;padding:0 16px}#pm-panel .pm-row2{display:flex;gap:8px;margin:2px 0 8px}' +
-    '#pm-panel .pm-btn{flex:1;padding:10px;border:0;border-radius:10px;background:' + AY_TOKENS['gradient-blue-start'] + ';color:' + AY_TOKENS['tint-white'] + ';font-weight:700;cursor:pointer}' +
+    '#pm-panel .pm-row2{display:flex;gap:8px;margin:2px 0 8px}' +
     '#pm-panel .pm-mini{font-size:11.5px;background:' + AY_TOKENS['tint-white'] + ';border:1px solid ' + AY_TOKENS['ui-border'] + ';border-radius:8px;padding:7px 11px;cursor:pointer;color:' + AY_TOKENS['ui-slate-dark'] + ';font-weight:600}#pm-panel .pm-mini:hover{border-color:' + AY_TOKENS['gradient-blue-start'] + ';color:' + AY_TOKENS['gradient-blue-start'] + '}' +
     '#pm-panel .pm-oprow{display:flex;align-items:center;gap:8px}#pm-panel .pm-oplab{font-size:11px;color:' + AY_TOKENS['ui-slate-label'] + '}#pm-panel #pm-opacity{flex:1}#pm-panel #pm-opval{width:42px;text-align:right;font-weight:700}' +
     '#pm-panel #pm-maskedwrap{display:none;padding:6px 16px 0}#pm-panel .pm-modhd{font-size:10.5px;text-transform:uppercase;letter-spacing:.5px;color:' + AY_TOKENS['ui-slate-hint'] + ';font-weight:700;margin-bottom:4px}#pm-panel .pm-modrow{display:flex;justify-content:space-between;align-items:center;font-size:12px;padding:3px 0;gap:8px}#pm-panel .pm-modrow span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
@@ -1578,7 +1536,6 @@ window.addEventListener('load', function () {
     '#pm-panel .pm-vrow{display:flex;gap:8px;padding:0 16px 8px}#pm-panel #pm-vname{flex:1;border:1px solid ' + AY_TOKENS['ui-border'] + ';border-radius:8px;padding:7px 10px;font-size:12px}#pm-panel #pm-saves{padding:0 16px}#pm-panel .pm-reset{margin:8px 16px 0;color:' + AY_TOKENS['ui-red'] + ';border-color:' + AY_TOKENS['ui-red-border'] + '}' +
     '#pm-panel #pm-slides{display:flex;flex-direction:column;gap:1px;max-height:200px;overflow:auto;padding:0 8px}#pm-panel .pm-srow{display:flex;gap:8px;align-items:center;font-size:12px;padding:4px 8px;border-radius:7px;cursor:pointer}#pm-panel .pm-srow:hover{background:' + AY_TOKENS['ui-mist-5'] + '}#pm-panel .pm-srow.pm-active{background:' + AY_TOKENS['ui-mist-7'] + ';font-weight:600}#pm-panel .pm-srow.pm-hidden .pm-sname{opacity:.4;text-decoration:line-through}#pm-panel .pm-eye{cursor:pointer;display:inline-flex}#pm-panel .pm-schk{margin:0;cursor:pointer;flex:none}' +
     '#pm-panel .pm-sbulk{display:flex;gap:6px;align-items:center;padding:4px 8px 8px}#pm-panel .pm-sall{display:flex;align-items:center;gap:8px;margin:0 auto 0 8px;font-size:12px;cursor:pointer;white-space:nowrap}#pm-panel .pm-sbulk .pm-mini{padding:5px 9px;font-size:11px}#pm-panel .pm-sbulk .pm-mini:disabled{opacity:.4;cursor:not-allowed}' +
-    '#pm-panel .pm-fixed{border-top:1px solid ' + AY_TOKENS['ui-mist-3'] + ';padding:12px 16px;background:' + AY_TOKENS['ui-mist-8'] + '}#pm-panel .pm-fxhd{display:flex;align-items:center;gap:9px;font-weight:700;font-size:13px;margin-bottom:9px}#pm-panel .pm-fixed .pm-row{padding:0}' +
     '#pm-panel .pm-log{background:' + AY_TOKENS['ui-log-bg'] + ';color:' + AY_TOKENS['ui-log-text'] + ';border-radius:10px;margin:0 16px;padding:9px;font-family:ui-monospace,monospace;font-size:11px;line-height:1.5;max-height:200px;overflow:auto}#pm-panel .pm-log-line{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-bottom:1px solid rgba(255,255,255,.06);padding:2px 0}' +
     '#pm-panel svg{vertical-align:-2px;flex:none}#pm-panel .pm-h svg{opacity:.85}#pm-panel .pm-modrow svg{margin-right:3px}#pm-panel .pm-dot{display:inline-block;width:6px;height:6px;border-radius:50%;background:' + AY_TOKENS['gradient-blue-start'] + ';margin-right:7px;vertical-align:1px}';
   document.head.appendChild(css);
@@ -1681,7 +1638,7 @@ window.addEventListener('load', function () {
     state.masked.forEach(function (k) { var r = at(k); if (r && mk.indexOf(r.k) < 0) mk.push(r.k); });
     state.text = tx; state.opacity = op; state.masked = mk; state.pub = pb;
     Object.keys(ref).forEach(function (k) { var r = ref[k]; if (r && tx[r.k] !== undefined && r.el.dataset.pmOrig === undefined) r.el.dataset.pmOrig = textNorm(r.el); });
-    Object.keys(state.text).forEach(function (k) { var el = resolve(k); if (!el) return; markPub(el); if (state.text[k] === pubHtml.get(el)) { delete state.text[k]; return; } el.innerHTML = state.text[k]; bindText(el); });
+    Object.keys(state.text).forEach(function (k) { var el = resolve(k); if (!el) return; markPub(el); if (state.text[k] === pubHtml.get(el)) { delete state.text[k]; return; } el.innerHTML = state.text[k] = pmClean(state.text[k]); bindText(el); });
     Object.keys(state.opacity).forEach(function (k) { var el = resolve(k); if (el) { el.style.setProperty('animation', 'none', 'important'); el.style.setProperty('opacity', state.opacity[k] / 100, 'important'); } });
     state.masked.forEach(function (k) { var el = resolve(k); if (el && el.style.display !== 'none') { el.dataset.pmPrev = el.style.display; el.style.display = 'none'; recenterRow(el.parentElement); } });
     state.slidesHidden.forEach(function (i) { if (slides[i]) slides[i].dataset.pmHidden = '1'; });
@@ -1701,7 +1658,7 @@ window.addEventListener('load', function () {
   }
   function noticeStale(stale) {
     if (!stale || !stale.length) return;
-    var nums = stale.map(slideIndex).filter(function (n, i, a) { return n && a.indexOf(n) === i; }).sort(function (a, b) { return a - b; });
+    var nums = stale.map(function (el) { var r = slideIndex(el); return r ? shownNum(r - 1) : 0; }).filter(function (n, i, a) { return n && a.indexOf(n) === i; }).sort(function (a, b) { return a - b; });
     pmNotice(stale.length + (stale.length > 1 ? ' retouches portent' : ' retouche porte') + ' sur un texte que le deck a mis à jour depuis' + (nums.length ? ' (slide' + (nums.length > 1 ? 's ' : ' ') + nums.join(', ') + ')' : '') + ', à relire.');
   }
 
@@ -1789,12 +1746,17 @@ window.addEventListener('load', function () {
     order.forEach(function (k) {
       out.push('## ' + (k || 'Sans version'), '');
       groups[k].forEach(function (n) {
-        out.push(n.slide ? ('### Slide ' + n.slide + ', ' + n.title) : '### Note générale');
+        out.push(n.slide ? ('### Slide ' + shownNum(noteSlideIdx(n)) + ', ' + n.title) : '### Note générale');
         out.push(n.text, '');
       });
     });
     return out.join(nl);
   }
+  // Une note vise sa slide par sa clé de chapitre (stable quand le moteur insère une slide,
+  // comme Partenaires), et s'affiche sous le numéro du bandeau, qui saute les slides masquées.
+  // Les notes d'avant la clé gardent leur position brute.
+  function noteSlideIdx(n) { var s = n.key ? slideByKey(n.key) : null; return s ? Array.prototype.indexOf.call(slides, s) : n.slide - 1; }
+  function shownNum(i) { return pmDisplayIndex(i) || (i + 1); }
   function presRender() {
     if (!pmWin || pmWin.closed) return;
     var d = pmWin.document, box = d.getElementById('p-list'), a = getNotes();
@@ -1822,13 +1784,13 @@ window.addEventListener('load', function () {
         r.innerHTML = '<div class="nmeta"></div><div class="ntxt"></div><button class="ndel" data-ndel="' + i + '">&#10005;</button>';
         // Le titre complet tenait sur trois lignes et mangeait le pense-bete. Le
         // numero suffit pour se reperer, le titre est deja dans l'en-tete.
-        r.querySelector('.nmeta').textContent = n.slide ? ('Slide ' + n.slide) : 'Générale';
+        r.querySelector('.nmeta').textContent = n.slide ? ('Slide ' + shownNum(noteSlideIdx(n))) : 'Générale';
         r.querySelector('.ntxt').textContent = n.text;
         if (n.slide) {
-          r.title = 'Aller à la slide ' + n.slide;
+          r.title = 'Aller à la slide ' + shownNum(noteSlideIdx(n));
           r.addEventListener('click', function (e) {
             if (e.target.closest('.ndel')) return;
-            goToSlide(n.slide - 1);
+            goToSlide(noteSlideIdx(n));
             presSyncHead();
           });
         }
@@ -1841,7 +1803,7 @@ window.addEventListener('load', function () {
     var sl = activeSlide(), idx = Array.prototype.indexOf.call(slides, sl) + 1;
     var t = pmWin.document.getElementById('p-slide');
     if (!t) return;
-    t.textContent = 'Slide ' + idx;
+    t.textContent = 'Slide ' + shownNum(idx - 1);
     pmWin.document.getElementById('p-title').textContent = slideTitle(sl);
     var v = pmWin.document.getElementById('p-version');
     if (v) v.textContent = curVersion ? ('Notes pour ' + curVersion) : 'Aucune version chargée';
@@ -1852,7 +1814,7 @@ window.addEventListener('load', function () {
     var general = noteType === 'gen';
     var sl = activeSlide(), idx = general ? 0 : Array.prototype.indexOf.call(slides, sl) + 1;
     var ti = general ? 'Note générale' : slideTitle(sl);
-    var a = getNotes(); a.push({ slide: idx, title: ti, text: txt, version: curVersion, ts: new Date().toISOString() });
+    var a = getNotes(); a.push({ slide: idx, key: general ? undefined : slideKey(sl), title: ti, text: txt, version: curVersion, ts: new Date().toISOString() });
     setNotes(a); ta.value = ''; ta.focus(); presRender();
     track('deck_note', { slide: idx, title: ti, version: curVersion, note: txt.slice(0, 500) });
   }
@@ -1933,7 +1895,7 @@ window.addEventListener('load', function () {
   document.addEventListener('keydown', function (e) {
     if (e.key !== 'n' && e.key !== 'N') return;
     if (/[?&]pm=/.test(location.search)) return;
-    var t = e.target; if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+    if (ayKeyIgnored(e)) return;
     e.stopPropagation(); openPresenter();
   }, true);
 
@@ -2001,6 +1963,8 @@ window.addEventListener('load', function () {
     var eye = e.target.closest('.pm-eye');
     if (eye) {
       var i = +eye.dataset.i, hide = slides[i].dataset.pmHidden !== '1';
+      // comme le masquage groupé : la dernière slide visible reste visible
+      if (hide && pmVisibleTotal() <= 1) return;
       slides[i].dataset.pmHidden = hide ? '1' : '';
       state.slidesHidden = Array.prototype.filter.call(slides, function (s) { return s.dataset.pmHidden === '1'; }).map(function (s) { return Array.prototype.indexOf.call(slides, s); });
       // Masquer la slide affichee doit la quitter tout de suite, sinon le client
@@ -2074,8 +2038,7 @@ window.addEventListener('load', function () {
   }
   function copyLink(link) {
     var label = shareLabel();
-    var esc = function (s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); };
-    var html = '<a href="' + esc(link) + '">' + esc(label) + '</a>';
+    var html = '<a href="' + ayEsc(link) + '">' + ayEsc(label) + '</a>';
     function legacy() {
       try {
         var ta = document.createElement('textarea');
@@ -2683,7 +2646,7 @@ window.addEventListener('load', function () {
     if (count) count.textContent = extraMsg || '';
     var bar = card.querySelector('.pm-pc-bar i'); if (bar) bar.style.width = '100%';
     var status = card.querySelector('.pm-pc-status'); if (status) status.style.display = 'none';
-    setTimeout(pmCardRemove, 3500);
+    setTimeout(function () { card.remove(); }, 3500); // cette carte-ci, jamais celle d'un export lancé entre-temps
   }
   function pmCardError(kind) {
     var card = pmCardEl() || pmCardShow(kind);
@@ -2694,7 +2657,7 @@ window.addEventListener('load', function () {
     if (count) count.textContent = ayT('pmError');
     var bar = card.querySelector('.pm-pc-bar i'); if (bar) bar.style.width = '0%';
     var status = card.querySelector('.pm-pc-status'); if (status) status.style.display = 'none';
-    setTimeout(pmCardRemove, 3500);
+    setTimeout(function () { card.remove(); }, 3500); // cette carte-ci, jamais celle d'un export lancé entre-temps
   }
   // Rend chaque slide comme si la fenetre du commercial faisait exactement
   // 1920x1080, quelle que soit sa vraie fenetre (portable sans plein ecran,
@@ -2943,16 +2906,18 @@ window.addEventListener('load', function () {
       if (!ov.contains(e.target)) e.stopPropagation();
     }
     ov.addEventListener('keydown', function (e) { e.stopPropagation(); });
-    document.addEventListener('keydown', onKey, true);
+    window.addEventListener('keydown', onKey, true); // window passe avant les raccourcis posés sur document
     function close() {
       if (closed) return; closed = true;
-      document.removeEventListener('keydown', onKey, true);
+      window.removeEventListener('keydown', onKey, true);
       ov.remove();
     }
+    // La capture abandonnée finit seule en arrière-plan (sa copie hors écran se nettoie
+    // dans pmCaptureOffscreen) : l'export suivant n'a pas à l'attendre.
     function cancel() {
       signal.aborted = true;
       close();
-      capP.then(release, release);
+      release();
     }
     function release() { pmExportBusy = false; }
 
@@ -2990,9 +2955,12 @@ window.addEventListener('load', function () {
       if (staticHref && sel.length === total && !(window.pmHasEdits && window.pmHasEdits())) {
         signal.aborted = true;
         close();
-        var dl = document.createElement('a'); dl.href = staticHref; dl.setAttribute('download', staticName || '');
+        // Le fichier publié part tel quel : c'est un téléchargement comme un autre, compté une
+        // fois ici, et le lien de service ne passe pas aussi pour un clic sur un lien.
+        track('deck_download', { format: kind, hidden_count: 0, picked: total, static: true });
+        var dl = document.createElement('a'); dl.href = staticHref; dl.setAttribute('download', staticName || ''); dl.setAttribute('data-no-track', '');
         document.body.appendChild(dl); dl.click(); dl.remove();
-        capP.then(release, release);
+        release();
         return;
       }
       close();
@@ -3058,7 +3026,6 @@ window.addEventListener('load', function () {
     // analytics under three spellings. A name the API does not know still works:
     // the field stays free text and the SIREN is simply absent.
     var acList = [], acHi = -1, acTimer = null, acPicked = null, acSeq = 0;
-    function acEsc(t) { return String(t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
     function acOpen() { return acBox.className.indexOf('on') >= 0; }
     function acClose() { acBox.className = 'pm-ac'; acBox.innerHTML = ''; acList = []; acHi = -1; }
     function acRender() {
@@ -3067,8 +3034,8 @@ window.addEventListener('load', function () {
         var city = (r.siege && r.siege.libelle_commune) || '';
         var sub = city && r.siren ? city + ' · ' + r.siren : (city || r.siren || '');
         return '<div class="pm-ac-item' + (i === acHi ? ' hi' : '') + '" data-i="' + i + '">'
-          + acEsc(r.nom_complet || r.nom_raison_sociale || '')
-          + '<span class="pm-ac-sub">' + acEsc(sub) + '</span></div>';
+          + ayEsc(r.nom_complet || r.nom_raison_sociale || '')
+          + '<span class="pm-ac-sub">' + ayEsc(sub) + '</span></div>';
       }).join('');
       acBox.className = 'pm-ac on';
     }
@@ -3141,7 +3108,7 @@ window.addEventListener('load', function () {
     // so the client can never alter the deck and every edit event is guaranteed to
     // originate from a rep editing their own working copy (the bare deck URL).
     if (/[?&]pm=/.test(location.search)) return;
-    var t = e.target; if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+    if (ayKeyIgnored(e)) return;
     e.stopPropagation();
     var opening = panel.style.display === 'none';
     panel.style.display = opening ? 'flex' : 'none';
@@ -3179,10 +3146,14 @@ window.addEventListener('load', function () {
       var dr = localStorage.getItem('pm:draft:' + deckKey), ds = dr ? JSON.parse(dr) : null, prevV = curVersion;
       setVersion('');
       // Arrivee d'un changement de langue : les masquages de la langue quittee sont
-      // reposes tels quels et deviennent le brouillon de celle-ci, sans bandeau.
+      // reposes tels quels et deviennent le brouillon de celle-ci, sans bandeau. Les textes
+      // retouches du brouillon de cette langue restent : seuls les masquages arrivent.
       var carried = null;
       try { carried = sessionStorage.getItem('ay-lang-state'); sessionStorage.removeItem('ay-lang-state'); carried = carried ? JSON.parse(carried) : null; } catch (x) { carried = null; }
-      if (carried && !isBlankState(carried)) { applyState(carried); ds = null; }
+      if (carried && !isBlankState(carried)) {
+        if (ds) { carried.text = ds.text || {}; carried.pub = ds.pub || {}; }
+        noticeStale(applyState(carried)); ds = null;
+      }
       var sv = getSaves()[prevV];
       // un texte identique à la page publiée ne compte pas comme retouche
       if (ds && ds.text) Object.keys(ds.text).forEach(function (k) { var el = resolve(k); if (el && el.innerHTML === ds.text[k]) delete ds.text[k]; });
@@ -3384,7 +3355,8 @@ window.addEventListener('load', function () {
       if (tool === 'spot') spot = blockAt(pos.x, pos.y);
       tick();
     }
-    function stop() {
+    // silent : désarmer un outil (touche, bouton, fenêtre quittée) n'est pas une annotation.
+    function stop(silent) {
       if (!active) return;
       var tool = active;
       if (sticky === tool) { cv.style.display = 'block'; }
@@ -3398,8 +3370,7 @@ window.addEventListener('load', function () {
       if (tool === 'laser') trail = [];
       if (tool === 'spot') spot = null;
       active = null;
-      var sl = slideNow();
-      try { if (window.pmTrack) window.pmTrack('deck_annotate', { tool: tool, slide: sl.i }); } catch (e) { }
+      if (!silent) { var sl = slideNow(); try { if (window.pmTrack) window.pmTrack('deck_annotate', { tool: tool, slide: sl.i }); } catch (e) { } }
       tick();
     }
 
@@ -3407,11 +3378,10 @@ window.addEventListener('load', function () {
     // deplace la souris ne tient pas la route en rendez-vous : on choisit un
     // outil, on s'en sert, on rappuie pour retrouver le curseur.
     var KEYS = { l: 'laser', h: 'ink', s: 'spot' };
-    function editable(t) { return t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)); }
     document.addEventListener('keydown', function (e) {
       var t = KEYS[(e.key || '').toLowerCase()];
-      if (!t || e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
-      if (editable(e.target) || (e.target && e.target.closest && e.target.closest('#pm-panel'))) return;
+      if (!t || e.repeat || ayKeyIgnored(e)) return;
+      if (e.target && e.target.closest && e.target.closest('#pm-panel')) return;
       e.preventDefault(); e.stopPropagation();
       if (!bar) mountButtons();
       toggleSticky(t);
@@ -3521,11 +3491,11 @@ window.addEventListener('load', function () {
         : sticky === 'ink' ? INK_CURSOR : '';
     }
     function toggleSticky(tool) {
-      if (sticky === tool) { sticky = null; stop(); }
+      if (sticky === tool) { sticky = null; stop(true); }
       else { sticky = tool; start(tool); }
       paintButtons();
     }
-    function clearSticky() { if (sticky) { sticky = null; stop(); paintButtons(); } }
+    function clearSticky() { if (sticky) { sticky = null; stop(true); paintButtons(); } }
 
     // En mode colle, le surligneur ecrit au glisser seulement, comme un vrai
     // feutre : deplacer la souris sans appuyer ne doit rien tracer.
@@ -3543,8 +3513,10 @@ window.addEventListener('load', function () {
     document.addEventListener('mouseup', function () {
       if (!drawing) return;
       drawing = false;
-      if (cur) { cur.end = performance.now(); if (cur.pts.length > 1) strokes.push(cur); cur = null; }
-      try { if (window.pmTrack) window.pmTrack('deck_annotate', { tool: sticky || 'ink', slide: slideNow().i }); } catch (e) { }
+      var drawn = !!(cur && cur.pts.length > 1);
+      if (cur) { cur.end = performance.now(); if (drawn) strokes.push(cur); cur = null; }
+      // Un clic sans tracé (la flèche du bandeau, un bouton) n'est pas une annotation.
+      if (drawn) { try { if (window.pmTrack) window.pmTrack('deck_annotate', { tool: sticky || 'ink', slide: slideNow().i }); } catch (e) { } }
       tick();
     }, true);
     // T arme et desarme le mode annotation. Une fois un outil choisi il reste en
@@ -3563,8 +3535,8 @@ window.addEventListener('load', function () {
     });
     document.addEventListener('keydown', function (e) {
       if (e.key === 'Escape') { exitTools(); return; }
-      if ((e.key === 't' || e.key === 'T') && !e.metaKey && !e.ctrlKey && !e.altKey) {
-        if (editable(e.target) || (e.target && e.target.closest && e.target.closest('#pm-panel'))) return;
+      if ((e.key === 't' || e.key === 'T') && !ayKeyIgnored(e)) {
+        if (e.target && e.target.closest && e.target.closest('#pm-panel')) return;
         e.preventDefault(); e.stopPropagation();
         if (shown) exitTools(); else showTools();
       }
@@ -3572,7 +3544,8 @@ window.addEventListener('load', function () {
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { mountButtons(); paintButtons(); });
     else { mountButtons(); paintButtons(); }
     // Quitter la fenêtre en gardant la touche enfoncée ne doit pas figer l'outil.
-    window.addEventListener('blur', stop);
+    // Un outil armé se désarme aussi (curseur rendu), sinon on revient sans pointeur visible.
+    window.addEventListener('blur', function () { if (sticky) clearSticky(); else stop(); });
     window.addEventListener('resize', function () { if (cv.parentNode) ready(); });
     // Changer de slide efface l'encre de la précédente.
     document.addEventListener('keydown', function (e) {
@@ -3713,18 +3686,25 @@ window.addEventListener('load', function () {
     var el = document.querySelector(sel);
     if (el) el.classList.toggle('ay-poke', !!on);
   }
+  // Un seul écouteur par cible : quitter l'étape (Passer, Retour) le retire, sinon un
+  // retour sur l'étape en pose un second et un clic sauterait l'étape suivante.
+  var awaiting = {};
   function awaits(sel) {
     return function () {
       var el = document.querySelector(sel);
       if (!el) return;
       poke(sel, true);
-      el.addEventListener('click', function () {
+      if (awaiting[sel]) awaiting[sel].el.removeEventListener('click', awaiting[sel].fn);
+      var fn = function () {
+        delete awaiting[sel];
         poke(sel, false);
         setTimeout(function () { if (drv) drv.moveNext(); }, 460);
-      }, { once: true });
+      };
+      awaiting[sel] = { el: el, fn: fn };
+      el.addEventListener('click', fn, { once: true });
     };
   }
-  function unpoke(sel) { return function () { poke(sel, false); }; }
+  function unpoke(sel) { return function () { poke(sel, false); if (awaiting[sel]) { awaiting[sel].el.removeEventListener('click', awaiting[sel].fn); delete awaiting[sel]; } }; }
   var ART_WELCOME =
     '<span class="art" style="display:flex;gap:16px;justify-content:center;align-items:flex-end;background:linear-gradient(135deg,' + AY_TOKENS['ui-mist-13'] + ',' + AY_TOKENS['ui-mist-14'] + ');padding:16px 10px 0">'
     + '<svg viewBox="0 0 38 70" width="30" height="56"><path d="M19 4 27 28H11z" fill="' + AY_TOKENS['ui-slate'] + '"/><circle cx="19" cy="10" r="4.4" fill="' + AY_TOKENS['ui-red-accent'] + '"/><rect x="11" y="26" width="16" height="6" rx="1.5" fill="' + AY_TOKENS['ui-border'] + '"/><rect x="10" y="31" width="18" height="39" rx="4" fill="' + AY_TOKENS['ui-navy-tool'] + '"/><rect x="10" y="46" width="18" height="7" fill="' + AY_TOKENS['ui-red-accent'] + '"/></svg>'
