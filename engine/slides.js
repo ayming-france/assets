@@ -248,8 +248,8 @@ if (PM_OFFSCREEN) {
       'ecosystem-digital', 'en-contribution-rate-review',
       'es-cotizaciones-sociales', 'es-revision-tipo-cotizacion',
       'gestion-des-atmp', 'ij-activite-non-autorisee',
-      'maitrise-des-charges-sociales', 'maitrise-des-ijss', 'offre-essentiel',
-      'pilotage-arrets-longue-duree',
+      'magic-hotel-cotizaciones', 'maitrise-des-charges-sociales',
+      'maitrise-des-ijss', 'offre-essentiel', 'pilotage-arrets-longue-duree',
       'questionnaires-de-maladie-professionnelle',
       'rattrapage-visites-medicales', 'recuperer-ij', 'remboursements-ijss',
       'veille-net-entreprises', 'visites-medicales'
