@@ -1200,13 +1200,24 @@ window.addEventListener('load', function () {
   function slideKey(s) { var ch = s.dataset.chapter || '', n = 0; for (var i = 0; i < slides.length && slides[i] !== s; i++) if ((slides[i].dataset.chapter || '') === ch) n++; return ch + '#' + n; }
   function slideByKey(k) { var m = /^(.*)#(\d+)$/.exec(k), n; if (!m) return null; n = +m[2]; for (var i = 0; i < slides.length; i++) if ((slides[i].dataset.chapter || '') === m[1] && n-- === 0) return slides[i]; return null; }
   function elFp(el) { var t = el.dataset.pmOrig !== undefined ? el.dataset.pmOrig : textNorm(el); return el.tagName.toLowerCase() + '.' + (String(el.getAttribute('class') || '').split(' ')[0]) + '~' + t.slice(0, 40); }
-  function elPath(el) { var s = el.closest('.slide'); if (!s) return null; var idx = [], n = el; while (n && n !== s) { idx.unshift(Array.prototype.indexOf.call(n.parentElement.children, n)); n = n.parentElement; } return slideKey(s) + '|' + idx.join('-') + '|' + elFp(el); }
+  // Un texte nu posé à côté d'un enfant bloc n'a pas de balise : à l'ouverture de l'éditeur
+  // il est enveloppé dans <span data-pm-tw>. Les chemins ignorent ces enveloppes (kids) et
+  // la nomment "t<rang du texte dans son parent>", donc les chemins enregistrés restent valides.
+  function kids(n) { return Array.prototype.filter.call(n.children, function (c) { return !c.hasAttribute('data-pm-tw'); }); }
+  function textSlots(n) { return Array.prototype.filter.call(n.childNodes, function (c) { return c.nodeType === 1 ? c.hasAttribute('data-pm-tw') : c.nodeType === 3 && c.nodeValue.trim(); }); }
+  function wrapSlot(c) { if (c.nodeType === 1) return c; var w = document.createElement('span'); w.setAttribute('data-pm-tw', ''); c.parentNode.insertBefore(w, c); w.appendChild(c); return w; }
+  function slotParentOk(p) {
+    if (!p || p.closest('#pm-panel, svg, button, script, style, textarea, select, noscript, template') || /^(IMG|CANVAS|INPUT)$/.test(p.tagName)) return false;
+    return Array.prototype.some.call(p.children, function (c) { return !INLINE[c.tagName] && !c.hasAttribute('data-pm-tw') && (c.textContent || '').trim(); });
+  }
+  function wrapBareText() { slides.forEach(function (s) { s.querySelectorAll('*').forEach(function (p) { if (slotParentOk(p)) textSlots(p).forEach(wrapSlot); }); }); }
+  function elPath(el) { var s = el.closest('.slide'); if (!s) return null; var idx = [], n = el; while (n && n !== s) { var p = n.parentElement; idx.unshift(n.hasAttribute('data-pm-tw') ? 't' + textSlots(p).indexOf(n) : kids(p).indexOf(n)); n = p; } return slideKey(s) + '|' + idx.join('-') + '|' + elFp(el); }
   function resolve(key) {
     var a = key.indexOf('|'), b = a < 0 ? -1 : key.indexOf('|', a + 1), s, n;
-    if (b < 0) { var pr = key.split(':'); s = slides[+pr[0]]; if (!s) return null; n = s; if (pr[1]) pr[1].split('-').forEach(function (i) { n = n && n.children[+i]; }); return n; }
+    if (b < 0) { var pr = key.split(':'); s = slides[+pr[0]]; if (!s) return null; n = s; if (pr[1]) pr[1].split('-').forEach(function (i) { n = n && kids(n)[+i]; }); return n; }
     s = slideByKey(key.slice(0, a)); if (!s) return null;
     var path = key.slice(a + 1, b), fp = key.slice(b + 1); n = s;
-    if (path) path.split('-').forEach(function (i) { n = n && n.children[+i]; });
+    if (path) path.split('-').forEach(function (i) { n = n && (i.charAt(0) === 't' ? (slotParentOk(n) && textSlots(n)[+i.slice(1)] ? wrapSlot(textSlots(n)[+i.slice(1)]) : null) : kids(n)[+i]); });
     if (n && elFp(n) === fp) return n;
     var all = s.querySelectorAll('*'); for (var i = 0; i < all.length; i++) if (elFp(all[i]) === fp) return all[i];
     // même place, même type d'élément, texte reformulé par une mise à jour du deck
@@ -1315,7 +1326,7 @@ window.addEventListener('load', function () {
     el.addEventListener('keydown', function (e) { e.stopPropagation(); });
   }
   function applyMode(m) {
-    mode = m; clearEditable();
+    mode = m; if (m === 'text') wrapBareText(); clearEditable();
     if (m === 'text') editableEls().forEach(function (el) { el.contentEditable = 'true'; el.style.outline = '2px dashed rgba(15,167,226,.9)'; el.style.outlineOffset = '2px'; el.style.cursor = 'text'; bindText(el); });
   }
 
