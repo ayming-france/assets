@@ -273,6 +273,9 @@ if (PM_OFFSCREEN) {
     s.src = 'https://umami-analytics-three-fawn.vercel.app/script.js';
     s.setAttribute('data-website-id', 'b3424f11-6037-4c00-a72e-97dfdd6377a5');
     s.setAttribute('data-tag', role);
+    // La slide courante est dans le « # » de l'adresse : sans cela, un deck ouvert
+    // sur « #11 » compterait comme une autre page.
+    s.setAttribute('data-exclude-hash', 'true');
     // Don't auto-send the pageview on load: gate it behind a human signal so
     // link-scanners (email/chat security bots that fetch the URL and leave in
     // <1s, from Dublin/Amsterdam datacenters) never create a session.
@@ -631,6 +634,28 @@ function updateSlide() {
   });
 
   if (pmSlidesPanelSync) pmSlidesPanelSync();
+  slideToUrl();
+}
+
+// La slide courante vit dans l'adresse, « #12 » pour la douzieme, comptee dans
+// le DOM a partir de 1 (slides masquees comprises, pour qu'une adresse designe la
+// meme slide dans chaque langue et dans chaque etat de l'editeur). La couverture
+// garde une adresse nue. replaceState n'ajoute rien a l'historique, et ne touche
+// ni la recherche (« ?pm= », « ?to= », « ?siren= ») ni l'etat d'historique.
+// Un recharge, une adresse partagee et le selecteur de langue tombent ainsi sur
+// la meme slide. Seul un « # » fait de chiffres compte : une ancre nommee reste
+// a la page.
+function slideFromUrl() {
+  var m = /^#(\d+)$/.exec(location.hash);
+  return m ? parseInt(m[1], 10) - 1 : -1;
+}
+function slideToUrl() {
+  if (PM_OFFSCREEN) return;
+  try {
+    var h = currentSlide > 0 ? '#' + (currentSlide + 1) : '';
+    if (location.hash === h || (!h && slideFromUrl() < 0)) return;
+    history.replaceState(history.state, '', location.pathname + location.search + h);
+  } catch (e) { /* une page sans historique garde son adresse */ }
 }
 
 // Auto-fit: scale a slide's content wrapper so it always fits the viewport on
@@ -877,21 +902,13 @@ document.addEventListener('keydown', e => {
 // comprise, et le moteur en tire un choix ES · EN · FR a cote des rappels
 // clavier, en petit menu deroulant. Une URL sert ainsi toutes les langues. Sans au moins deux versions
 // declarees, rien ne s'affiche, les decks monolingues ne changent donc pas.
-// On garde la slide courante d'une langue a l'autre. Un lien personnalise
+// On garde la slide courante d'une langue a l'autre, par l'adresse (« #12 »). Un lien personnalise
 // « ?pm= » garde ses slides et elements masques, mais pas ses textes retouches,
 // qui sont ecrits dans la langue quittee.
 (function () {
   try {
     var alts = Array.prototype.slice.call(document.querySelectorAll('link[rel="alternate"][hreflang][href]'))
       .filter(function (l) { return /^[a-z]{2}$/i.test(l.hreflang); });
-    // Retour d'un changement de langue : on reprend la slide quittee.
-    try {
-      var back = sessionStorage.getItem('ay-lang-slide');
-      if (back !== null) {
-        sessionStorage.removeItem('ay-lang-slide');
-        setTimeout(function () { goToSlide(parseInt(back, 10) || 0); }, 0);
-      }
-    } catch (e) { }
     if (alts.length < 2) return;
     var cur = ayLang();
     var names = { fr: 'Français', es: 'Español', en: 'English' };
@@ -929,12 +946,12 @@ document.addEventListener('keydown', e => {
       a.addEventListener('click', function (ev) {
         ev.preventDefault();
         if (code === cur) { toggle(false); return; }
-        try { sessionStorage.setItem('ay-lang-slide', String(currentSlide)); } catch (e) { }
         // Sans « ?pm= », les slides et elements masques dans l'editeur ne vivent qu'en
         // memoire et dans le brouillon de la langue quittee : on les passe a la page
         // d'arrivee, qui les repose. Pas par l'URL, qui ferait du commercial un client.
         try { if (!/[?&]pm=/.test(location.search) && window.pmCarry) { var cs = window.pmCarry(); if (cs) { sessionStorage.setItem('ay-lang-state', cs); window.__ayLangCarry = true; } } } catch (e) { }
-        location.href = l.href.split('?')[0].split('#')[0] + carrySearch();
+        // La slide voyage dans l'adresse, qui passe d'une origine a l'autre (apercu local vers github.io).
+        location.href = l.href.split('?')[0].split('#')[0] + carrySearch() + (currentSlide > 0 ? '#' + (currentSlide + 1) : '');
       });
       menu.appendChild(a);
     });
@@ -1003,7 +1020,16 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
 else fitNav();
 
 // Init
-updateSlide();
+(function () {
+  var i = slideFromUrl();
+  if (i > 0 && i < totalSlides) currentSlide = i;
+  updateSlide();
+  // Une adresse retapee a la main (« #5 » puis Entree) change de slide sans recharger.
+  window.addEventListener('hashchange', function () {
+    var j = slideFromUrl();
+    if (j >= 0 && j !== currentSlide) goToSlide(j);
+  });
+})();
 
 // Remise du deck : clicking the Ayming logo in the brand banner opens a small
 // menu whose first and primary entry is the shareable link, followed by the PDF
