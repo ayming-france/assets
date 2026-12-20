@@ -549,7 +549,6 @@ const totalSlides = slides.length;
 // Injected once on every deck (zero per-deck markup). Carries the Ayming logo
 // (click = download popover), the confidentiality line, and the consolidated
 // prev / counter / next / fullscreen controls. Hidden on the full-bleed cover.
-const BANNER_H = 46; // keep in sync with --banner-h in slides.css
 let brandBanner = null;
 let bannerCounter = null;
 (function injectBrandBanner() {
@@ -627,8 +626,6 @@ function updateSlide() {
   // Scale the slide to fit the viewport; re-fit once entrance animations have
   // settled and when its images finish loading
   fitSlide();
-  setTimeout(fitSlide, 250);
-  setTimeout(fitSlide, 700);
   slides[currentSlide].querySelectorAll('img').forEach(img => {
     if (!img.complete) img.addEventListener('load', fitSlide, { once: true });
   });
@@ -713,65 +710,63 @@ function fitNav() {
 }
 
 function fitSlide() {
-  try {
-    const slide = slides[currentSlide];
-    if (!slide) return;
-    const wrap = slide.querySelector(':scope > .slide-inner, :scope > .value-detail-layout, :scope > .layout-split');
-    if (!wrap) return;
-    // Design scale baked into each layout's CSS — never enlarge past it
-    let designScale = 1;
-    if (wrap.classList.contains('slide-inner')) designScale = 1.2;
-    else if (wrap.classList.contains('value-detail-layout')) designScale = 1.15;
-    // Measure at natural size: wrapper box plus the extent of its direct children.
-    // --fit-scale revient à 1 le temps de la mesure, sinon un élément qui
-    // compense l'échelle (le hero de la slide introduction) se mesure déjà
-    // élargi et fait rétrécir le facteur à chaque passage.
-    slide.style.setProperty('--fit-scale', '1');
-    wrap.style.transform = 'scale(1)';
-    const w = wrap.getBoundingClientRect();
-    let minL = w.left, minT = w.top, maxR = w.right, maxB = w.bottom;
-    for (const c of wrap.children) {
-      const b = c.getBoundingClientRect();
-      if (b.width || b.height) {
-        if (b.left < minL) minL = b.left;
-        if (b.top < minT) minT = b.top;
-        if (b.right > maxR) maxR = b.right;
-        if (b.bottom > maxB) maxB = b.bottom;
-      }
+  const slide = slides[currentSlide];
+  if (!slide) return;
+  const wrap = slide.querySelector(':scope > .slide-inner, :scope > .value-detail-layout, :scope > .layout-split');
+  if (!wrap) return;
+  // Design scale baked into each layout's CSS — never enlarge past it
+  let designScale = 1;
+  if (wrap.classList.contains('slide-inner')) designScale = 1.2;
+  else if (wrap.classList.contains('value-detail-layout')) designScale = 1.15;
+  // Measure at natural size: wrapper box plus the extent of its direct children.
+  // --fit-scale revient à 1 le temps de la mesure, sinon un élément qui
+  // compense l'échelle (le hero de la slide introduction) se mesure déjà
+  // élargi et fait rétrécir le facteur à chaque passage.
+  slide.style.setProperty('--fit-scale', '1');
+  wrap.style.transform = 'scale(1)';
+  const w = wrap.getBoundingClientRect();
+  let minL = w.left, minT = w.top, maxR = w.right, maxB = w.bottom;
+  for (const c of wrap.children) {
+    const b = c.getBoundingClientRect();
+    if (b.width || b.height) {
+      if (b.left < minL) minL = b.left;
+      if (b.top < minT) minT = b.top;
+      if (b.right > maxR) maxR = b.right;
+      if (b.bottom > maxB) maxB = b.bottom;
     }
-    // The wrapper scales around its own box centre (transform-origin: center)
-    const ox = w.left + w.width / 2;
-    const oy = w.top + w.height / 2;
-    const M = 16; // keep this margin from each viewport edge
-    // Reserve the brand banner's height at the bottom (cover has no banner)
-    const bh = slide.classList.contains('cover') ? 0 : BANNER_H;
-    const VW = window.innerWidth, VH = window.innerHeight;
-    // Largest scale before a given content edge (offset d from origin) crosses
-    // the [lo, hi] safe band, both measured relative to the scaling origin
-    const cap = (d, lo, hi) => d < 0 ? lo / d : d > 0 ? hi / d : Infinity;
-    let scale = Math.min(
-      designScale,
-      cap(minL - ox, M - ox, VW - M - ox),
-      cap(maxR - ox, M - ox, VW - M - ox),
-      cap(minT - oy, M - oy, VH - M - bh - oy),
-      cap(maxB - oy, M - oy, VH - M - bh - oy)
-    );
-    if (!isFinite(scale) || scale <= 0) scale = designScale;
-    // La mise a l'echelle se fait autour du centre de la boite, donc un bloc
-    // reduit se recentre verticalement et laisse une bande au-dessus. Sur la
-    // slide introduction le hero est plein cadre et doit toucher le bord haut :
-    // on remonte le bloc d'exactement ce que la reduction a laisse. Le translate
-    // precede l'echelle dans la composition, son amplitude est donc divisee par
-    // le facteur pour donner le deplacement voulu a l'ecran.
-    var tf = 'scale(' + scale + ')';
-    if (slide.classList.contains('slide-introduction')) {
-      var renderedTop = oy + (minT - oy) * scale - slide.getBoundingClientRect().top;
-      if (renderedTop > 0.5) tf += ' translateY(' + (-renderedTop / scale) + 'px)';
-    }
-    wrap.style.transform = tf;
-    // Publie le facteur pour les éléments plein cadre qui doivent le neutraliser
-    slide.style.setProperty('--fit-scale', String(scale));
-  } catch (e) { /* never let auto-fit break navigation */ }
+  }
+  // The wrapper scales around its own box centre (transform-origin: center)
+  const ox = w.left + w.width / 2;
+  const oy = w.top + w.height / 2;
+  const M = 16; // keep this margin from each viewport edge
+  // Reserve the brand banner's height at the bottom (cover has no banner)
+  const bh = slide.classList.contains('cover') ? 0 : parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--banner-h'));
+  const VW = window.innerWidth, VH = window.innerHeight;
+  // Largest scale before a given content edge (offset d from origin) crosses
+  // the [lo, hi] safe band, both measured relative to the scaling origin
+  const cap = (d, lo, hi) => d < 0 ? lo / d : d > 0 ? hi / d : Infinity;
+  let scale = Math.min(
+    designScale,
+    cap(minL - ox, M - ox, VW - M - ox),
+    cap(maxR - ox, M - ox, VW - M - ox),
+    cap(minT - oy, M - oy, VH - M - bh - oy),
+    cap(maxB - oy, M - oy, VH - M - bh - oy)
+  );
+  if (!isFinite(scale) || scale <= 0) scale = designScale;
+  // La mise a l'echelle se fait autour du centre de la boite, donc un bloc
+  // reduit se recentre verticalement et laisse une bande au-dessus. Sur la
+  // slide introduction le hero est plein cadre et doit toucher le bord haut :
+  // on remonte le bloc d'exactement ce que la reduction a laisse. Le translate
+  // precede l'echelle dans la composition, son amplitude est donc divisee par
+  // le facteur pour donner le deplacement voulu a l'ecran.
+  var tf = 'scale(' + scale + ')';
+  if (slide.classList.contains('slide-introduction')) {
+    var renderedTop = oy + (minT - oy) * scale - slide.getBoundingClientRect().top;
+    if (renderedTop > 0.5) tf += ' translateY(' + (-renderedTop / scale) + 'px)';
+  }
+  wrap.style.transform = tf;
+  // Publie le facteur pour les éléments plein cadre qui doivent le neutraliser
+  slide.style.setProperty('--fit-scale', String(scale));
 }
 
 // Une slide masquee depuis l'editeur (icone oeil) est sautee pendant la
@@ -1008,11 +1003,15 @@ document.addEventListener('touchend', e => {
 });
 
 // Re-fit on resize and once all assets (fonts, images) have loaded
-let fitResizeTimer;
-window.addEventListener('resize', () => {
-  clearTimeout(fitResizeTimer);
-  fitResizeTimer = setTimeout(function () { fitSlide(); fitNav(); }, 100);
-});
+let fitQueued = 0;
+function queueFit() {
+  if (fitQueued) return;
+  fitQueued = requestAnimationFrame(function () { fitQueued = 0; fitSlide(); fitNav(); });
+}
+window.addEventListener('resize', queueFit);
+// An entrance animation moves the children fitSlide measures, so the fit is
+// only final once the last one ends.
+document.addEventListener('animationend', queueFit);
 window.addEventListener('load', function () { fitSlide(); fitNav(); });
 // La navigation est deja dans le HTML, on peut la resserrer sans attendre les
 // images : sinon le premier rendu montre une liste trop haute.
@@ -2569,7 +2568,7 @@ window.addEventListener('load', function () {
         // images just settled, so this reflects the final geometry rather
         // than the one measured the instant the slide became active.
         await new Promise(function (r) { setTimeout(r, 60); });
-        try { fitSlide(); } catch (e) { }
+        fitSlide();
         var undoFreeze = pmFreezeAnimations(active);
         var undoMaps = await pmInlineMaps(active);
         var inlined = await pmInlineImages(active);
@@ -2648,7 +2647,7 @@ window.addEventListener('load', function () {
     var st = document.createElement('style');
     st.id = 'pm-pc-css';
     st.textContent =
-      '.pm-progress-card{position:fixed;left:50%;bottom:calc(var(--banner-h, 46px) + 18px);transform:translateX(-50%);z-index:100050;width:330px;max-width:calc(100vw - 32px);background:' + AY_TOKENS['tint-white'] + ';color:' + AY_TOKENS['ui-ink'] + ';border-radius:16px;box-shadow:0 18px 48px rgba(2,30,60,.28);padding:16px 18px 14px;font-family:Lato,system-ui,Arial,sans-serif;animation:pmPcRise .4s cubic-bezier(.22,1,.36,1) both}'
+      '.pm-progress-card{position:fixed;left:50%;bottom:calc(var(--banner-h) + 18px);transform:translateX(-50%);z-index:100050;width:330px;max-width:calc(100vw - 32px);background:' + AY_TOKENS['tint-white'] + ';color:' + AY_TOKENS['ui-ink'] + ';border-radius:16px;box-shadow:0 18px 48px rgba(2,30,60,.28);padding:16px 18px 14px;font-family:Lato,system-ui,Arial,sans-serif;animation:pmPcRise .4s cubic-bezier(.22,1,.36,1) both}'
       + '@keyframes pmPcRise{from{opacity:0;transform:translate(-50%,16px)}to{opacity:1;transform:translate(-50%,0)}}'
       + '.pm-pc-row{display:flex;align-items:center;gap:18px}'
       // La colonne de l'icone est volontairement plus large que la carte visible
@@ -3500,7 +3499,7 @@ window.addEventListener('load', function () {
     // plus ; ouverte c'est la rangee d'outils, l'outil arme reste rempli. Une
     // touche tenue ne se decouvre pas, un bouton visible si.
     var st = document.createElement('style');
-    st.textContent = '.deck-tools{position:fixed;right:24px;bottom:calc(var(--banner-h, 56px) + 12px);z-index:99100;display:flex;align-items:flex-end;gap:2px;background:' + AY_TOKENS['tint-white'] + ';border-radius:18px;padding:0 8px;height:74px;overflow:hidden;box-shadow:0 12px 34px rgba(2,30,60,.24);font-family:system-ui,Arial,sans-serif}'
+    st.textContent = '.deck-tools{position:fixed;right:24px;bottom:calc(var(--banner-h) + 12px);z-index:99100;display:flex;align-items:flex-end;gap:2px;background:' + AY_TOKENS['tint-white'] + ';border-radius:18px;padding:0 8px;height:74px;overflow:hidden;box-shadow:0 12px 34px rgba(2,30,60,.24);font-family:system-ui,Arial,sans-serif}'
       + '.deck-tools .dt-tool{width:44px;height:74px;border:0;background:transparent;padding:0;cursor:pointer;display:flex;align-items:flex-end;justify-content:center}'
       // Les outils sont dessines comme des objets poses dans un plateau : ils
       // depassent par le bas, et celui qui est arme se souleve.
