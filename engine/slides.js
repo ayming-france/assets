@@ -98,6 +98,19 @@ var AY_STRINGS = {
     kbdFs: 'Plein écran (F)',
     kbdTools: 'Outils (T)',
     kbdShare: 'Partager (P)',
+    kbdDownload: 'Télécharger (P)',
+    popLink: 'Envoyer le lien',
+    popLinkSub: 'Vous voyez ce que le client a lu',
+    popPdf: 'Télécharger en PDF',
+    popPptx: 'Télécharger en PowerPoint',
+    shareTitle: 'Partager ce deck',
+    shareSub: 'Indiquez l’entreprise destinataire pour suivre la consultation. N’entrez jamais le nom d’une personne.',
+    shareCompany: 'Nom de l’entreprise',
+    shareGo: 'Copier le lien',
+    shareDone: 'Lien copié.',
+    shareDoneFor: 'Lien pour « {n} » copié.',
+    shareFail: 'Copie impossible, autorisez le presse-papiers dans le navigateur.',
+    pmLinkBroken: 'Ce lien personnalisé est incomplet, le deck s’affiche tel que publié. Demandez le lien complet à votre interlocuteur Ayming.',
     langSwitch: 'Langue du document',
     pmPdfTitle: 'Préparation de votre PDF',
     pmPptxTitle: 'Préparation de votre PowerPoint',
@@ -129,6 +142,19 @@ var AY_STRINGS = {
     kbdFs: 'Pantalla completa (F)',
     kbdTools: 'Herramientas (T)',
     kbdShare: 'Compartir (P)',
+    kbdDownload: 'Descargar (P)',
+    popLink: 'Enviar el enlace',
+    popLinkSub: 'Verá lo que ha leído el cliente',
+    popPdf: 'Descargar en PDF',
+    popPptx: 'Descargar en PowerPoint',
+    shareTitle: 'Compartir esta presentación',
+    shareSub: 'Indique la empresa destinataria para hacer el seguimiento de la lectura. No introduzca nunca el nombre de una persona.',
+    shareCompany: 'Nombre de la empresa',
+    shareGo: 'Copiar el enlace',
+    shareDone: 'Enlace copiado.',
+    shareDoneFor: 'Enlace para «{n}» copiado.',
+    shareFail: 'No se ha podido copiar, autorice el portapapeles en el navegador.',
+    pmLinkBroken: 'Este enlace personalizado está incompleto, la presentación se muestra tal como se publicó. Pida el enlace completo a su contacto en Ayming.',
     langSwitch: 'Idioma del documento',
     pmPdfTitle: 'Preparando su PDF',
     pmPptxTitle: 'Preparando su PowerPoint',
@@ -160,6 +186,19 @@ var AY_STRINGS = {
     kbdFs: 'Full screen (F)',
     kbdTools: 'Tools (T)',
     kbdShare: 'Share (P)',
+    kbdDownload: 'Download (P)',
+    popLink: 'Send the link',
+    popLinkSub: 'You see what the client has read',
+    popPdf: 'Download as PDF',
+    popPptx: 'Download as PowerPoint',
+    shareTitle: 'Share this deck',
+    shareSub: 'Enter the recipient company to follow how the deck is read. Never enter a person’s name.',
+    shareCompany: 'Company name',
+    shareGo: 'Copy the link',
+    shareDone: 'Link copied.',
+    shareDoneFor: 'Link for “{n}” copied.',
+    shareFail: 'Copy failed, allow clipboard access in the browser.',
+    pmLinkBroken: 'This personalised link is incomplete, so the deck is shown as published. Ask your Ayming contact for the full link.',
     langSwitch: 'Document language',
     pmPdfTitle: 'Preparing your PDF',
     pmPptxTitle: 'Preparing your PowerPoint',
@@ -191,6 +230,9 @@ function ayLang() {
   var raw = (document.documentElement.lang || '').slice(0, 2).toLowerCase();
   return AY_STRINGS[raw] ? raw : 'fr';
 }
+
+// Vrai sur un lien « ?pm= », celui que le commercial envoie : le lecteur est le client.
+function ayClientLink() { return /[?&]pm=/.test(location.search); }
 
 // Acces a une chaine de chrome dans la langue du deck courant.
 function ayT(key) {
@@ -797,40 +839,35 @@ function toggleFullscreen() {
   } catch (e) { }
 }
 
-// Introduction slide counter animation
+// Introduction slide counter animation. Seul le texte qui porte le nombre change, les
+// balises autour restent. Le nombre garde l'ecriture du deck : « 2026 » reste sans espace,
+// « 1,500 » garde sa virgule, un groupe separe par une espace prend l'espace fine francaise.
+const countingNodes = new Set(); // une slide rouverte en plein comptage lirait un nombre a mi-course
 function animateIntroCounters() {
-  const statNumbers = document.querySelectorAll('.slide-introduction.active .intro-stat-number');
-  if (!statNumbers.length) return;
-  statNumbers.forEach(el => {
-    const text = el.textContent;
-    const match = text.match(/(\d[\d\s]*)/);
-    if (match) {
-      const target = parseInt(match[1].replace(/\s/g, ''));
-      // Ce qui precede le nombre doit rester devant. « replace » rendait tout le
-      // reste comme suffixe, donc « Jusqu'a 1 500 EUR » s'affichait
-      // « 1 500Jusqu'a EUR » pendant et apres l'animation.
-      // Le motif avale les espaces qui suivent le nombre : on les rend au
-      // suffixe, sinon « 1 500 EUR » ressort colle en « 1 500EUR ».
-      const digits = match[1].replace(/\s+$/, '');
-      const at = text.indexOf(digits);
-      const prefix = text.slice(0, at);
-      const suffix = text.slice(at + digits.length);
-      el.dataset.prefix = prefix;
-      animateCounter(el, target, suffix);
-    }
+  document.querySelectorAll('.slide-introduction.active .intro-stat-number').forEach(el => {
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    let node = walker.nextNode();
+    while (node && !/\d/.test(node.nodeValue)) node = walker.nextNode();
+    if (!node || countingNodes.has(node)) return;
+    const text = node.nodeValue;
+    const match = /\d{1,3}([\s.,])\d{3}(?:\1\d{3})*(?!\d)|\d+/.exec(text);
+    const before = text.slice(0, match.index), after = text.slice(match.index + match[0].length);
+    const sep = (match[1] || '').replace(/\s/, '\u202f');
+    const target = parseInt(match[0].replace(/\D/g, ''), 10);
+    const show = digits => { node.nodeValue = before + digits + after; };
+    const final = match[0].replace(/\s/g, '\u202f');
+    // Une capture d'export montre l'etat final, sans compter.
+    if (window.__ayCapture) { show(final); return; }
+    const startTime = performance.now(), duration = 800;
+    countingNodes.add(node);
+    requestAnimationFrame(function update(now) {
+      const progress = Math.min((now - startTime) / duration, 1);
+      if (progress < 1) {
+        show(String(Math.max(0, Math.floor(target * progress))).replace(/\B(?=(\d{3})+$)/g, sep));
+        requestAnimationFrame(update);
+      } else { show(final); countingNodes.delete(node); }
+    });
   });
-}
-
-function animateCounter(element, target, suffix, duration = 800) {
-  const startTime = performance.now();
-  function update(currentTime) {
-    const elapsed = currentTime - startTime;
-    const progress = Math.min(elapsed / duration, 1);
-    const current = Math.floor(target * progress);
-    element.textContent = (element.dataset.prefix || '') + current.toLocaleString('fr-FR') + suffix;
-    if (progress < 1) requestAnimationFrame(update);
-  }
-  requestAnimationFrame(update);
 }
 
 // Une touche n'est pas un raccourci du deck quand elle sert déjà ailleurs : saisie dans
@@ -867,14 +904,14 @@ document.addEventListener('keydown', e => {
     hint.className = 'deck-help';
     // Meme logique que pour la touche E : un client qui a recu un lien « ?pm= »
     // n'a pas a decouvrir les outils du commercial.
-    var forClient = /[?&]pm=/.test(location.search);
+    var forClient = ayClientLink();
     // Beaucoup de lecteurs cliquent sur ces rappels : chacun fait donc aussi ce
     // que fait sa touche. ← recule, → avance. Le bandeau du bas porte deja ces
     // fleches, mais pas sur la couverture, ou le lecteur est justement bloque.
     hint.innerHTML = '<span aria-label="' + ayT('kbdNav') + '"><b data-act="prev" title="' + ayT('kbdPrev') + '">&#8592;</b> <b data-act="next" title="' + ayT('kbdNext') + '">&#8594;</b></span>'
       + '<span data-act="fs">' + ayT('kbdFs') + '</span>'
       + (forClient ? '' : '<span data-act="tools">' + ayT('kbdTools') + '</span>')
-      + '<span data-act="share">' + ayT('kbdShare') + '</span>';
+      + '<span data-act="share">' + ayT(forClient ? 'kbdDownload' : 'kbdShare') + '</span>';
     hint.addEventListener('click', function (ev) {
       var el = ev.target.closest && ev.target.closest('[data-act]');
       if (!el) return;
@@ -1054,8 +1091,8 @@ else fitNav();
       '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
       '<path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>';
     const formats = [
-      { file: 'deck.pdf', ext: 'pdf', label: 'Télécharger en PDF', fn: 'pmExportPdf' },
-      { file: 'deck.pptx', ext: 'pptx', label: 'Télécharger en PowerPoint', fn: 'pmExportPptx' },
+      { file: 'deck.pdf', ext: 'pdf', label: ayT('popPdf'), fn: 'pmExportPdf' },
+      { file: 'deck.pptx', ext: 'pptx', label: ayT('popPptx'), fn: 'pmExportPptx' },
     ];
     Promise.all(
       formats.map(f => fetch(f.file, { method: 'HEAD' }).then(r => r.ok).catch(() => false))
@@ -1066,14 +1103,17 @@ else fitNav();
       // only way out of here that reports back: a PDF sent as an attachment is
       // read in silence. The two downloads stay underneath for the client who
       // asks for a file.
-      const cl = document.createElement('a');
-      cl.href = '#';
-      cl.className = 'primary';
-      cl.innerHTML = '<span class="pop-ico">' + SHARE_ICON + '</span>'
-        + '<span class="pop-txt"><span>Envoyer le lien</span>'
-        + '<span class="pop-sub">Vous voyez ce que le client a lu</span></span>';
-      cl.addEventListener('click', e => { e.preventDefault(); if (window.pmCopyLink) window.pmCopyLink(); pop.classList.remove('visible'); });
-      pop.appendChild(cl);
+      // A client reading a ?pm= link gets the downloads only.
+      if (!ayClientLink()) {
+        const cl = document.createElement('a');
+        cl.href = '#';
+        cl.className = 'primary';
+        cl.innerHTML = '<span class="pop-ico">' + SHARE_ICON + '</span>'
+          + '<span class="pop-txt"><span>' + ayT('popLink') + '</span>'
+          + '<span class="pop-sub">' + ayT('popLinkSub') + '</span></span>';
+        cl.addEventListener('click', e => { e.preventDefault(); if (window.pmCopyLink) window.pmCopyLink(); pop.classList.remove('visible'); });
+        pop.appendChild(cl);
+      }
       formats.forEach((f, i) => {
         const a = document.createElement('a');
         a.href = f.file; a.setAttribute('download', title + '.' + f.ext);
@@ -1254,23 +1294,34 @@ window.addEventListener('load', function () {
   function elName(el, key) { return el ? (el.tagName.toLowerCase() + (el.className ? '.' + String(el.className).split(' ')[0] : '')) : key; }
 
   var INLINE = { STRONG: 1, EM: 1, B: 1, I: 1, A: 1, SPAN: 1, BR: 1, SUP: 1, SUB: 1, SMALL: 1, U: 1, MARK: 1, ABBR: 1 };
-  // Une retouche arrive aussi d'un lien ?pm= que n'importe qui peut fabriquer : son HTML
-  // perd tout ce qui exécute du code (éléments actifs, attributs on*, schémas d'URL autres
-  // que web, mail, téléphone et image) avant d'entrer dans la page. Le texte, les balises
-  // de mise en forme, les classes et les icônes SVG du deck passent tels quels.
+  // Une retouche arrive aussi d'un lien ?pm= que n'importe qui peut fabriquer. Son texte et
+  // ses balises de mise en forme passent, mais un attribut (adresse, classe, image, icône)
+  // ne passe que s'il figure déjà dans le bloc publié, « pub ». Un style passe aussi quand
+  // il ne règle que l'aspect du texte, ce que le navigateur écrit pendant la frappe.
   var PM_DROP = /^(script|style|iframe|frame|frameset|object|embed|applet|link|meta|base|form|input|button|select|textarea|template|noscript|foreignobject|animate|set|animatemotion|animatetransform|handler|portal|math)$/;
-  function pmClean(html) {
-    var t = document.createElement('template'); t.innerHTML = String(html);
+  var PM_TEXT_STYLE = /^(color|background-color|font-.+|text-align|text-decoration-.+|line-height|letter-spacing)$/;
+  function pmStyles(el) { return Array.prototype.map.call(el.style || [], function (p) { return [p, p + ':' + el.style.getPropertyValue(p)]; }); }
+  function pmClean(html, pub) {
+    var known = {}, ref = document.createElement('template'), t = document.createElement('template');
+    ref.innerHTML = String(pub || ''); t.innerHTML = String(html);
+    ref.content.querySelectorAll('*').forEach(function (el) {
+      Array.prototype.forEach.call(el.attributes, function (a) { known[a.name + '=' + a.value] = 1; });
+      el.classList.forEach(function (c) { known['.' + c] = 1; });
+      pmStyles(el).forEach(function (d) { known['~' + d[1]] = 1; });
+    });
     (function walk(node) {
       Array.prototype.slice.call(node.childNodes).forEach(function (c) {
         if (c.nodeType === 8) { c.remove(); return; }
         if (c.nodeType !== 1) return;
         if (PM_DROP.test(c.localName.toLowerCase())) { c.remove(); return; }
         Array.prototype.slice.call(c.attributes).forEach(function (a) {
-          var n = a.name.toLowerCase(), v = a.value.replace(/[\s\u0000-\u001f]/g, '');
-          if (/^on/.test(n) || n === 'srcdoc' || n === 'formaction' ||
-            (/^[a-z][a-z0-9+.\-]*:/i.test(v) && !/^(https?|mailto|tel):/i.test(v) && !/^data:image\/(png|jpe?g|gif|webp);/i.test(v))) c.removeAttribute(a.name);
+          var n = a.name.toLowerCase();
+          if (n === 'style') pmStyles(c).forEach(function (d) { if (!PM_TEXT_STYLE.test(d[0]) && !known['~' + d[1]]) c.style.removeProperty(d[0]); });
+          else if (n === 'class') a.value = a.value.split(/\s+/).filter(function (k) { return known['.' + k]; }).join(' ');
+          else if (n !== 'data-pm-tw' && (/^on/.test(n) || !known[a.name + '=' + a.value])) { c.removeAttribute(a.name); return; }
+          if (/^(style|class)$/.test(n) && !c.getAttribute(n)) c.removeAttribute(n);
         });
+        if (c.localName === 'img' && !c.hasAttribute('src')) { c.remove(); return; }
         walk(c);
       });
     })(t.content);
@@ -1349,6 +1400,11 @@ window.addEventListener('load', function () {
     if (el.dataset.pmOrig === undefined) el.dataset.pmOrig = textNorm(el);
     el.addEventListener('input', function () { clearTimeout(t); t = setTimeout(function () { var k = elPath(el); if (pmSameHtml(el.innerHTML, pubHtml.get(el))) { delete state.text[k]; delete state.pub[k]; } else { state.text[k] = el.innerHTML; state.pub[k] = pmHash(pubHtml.get(el)); } autosave(); track('deck_field_edit', { field: fieldName(el), slide: slideIndex(el), title: slideTitle(el.closest('.slide')), before: (el.dataset.pmOrig || '').slice(0, 500), after: (el.innerText || '').replace(/\s+/g, ' ').trim().slice(0, 500) }); }, 500); });
     el.addEventListener('keydown', function (e) { e.stopPropagation(); });
+    // Un collage est nettoyé tout de suite, pour que le commercial voie ce que son client verra.
+    el.addEventListener('paste', function (e) {
+      var h = e.clipboardData && e.clipboardData.getData('text/html'); if (!h) return;
+      e.preventDefault(); document.execCommand('insertHTML', false, pmClean(h, pubHtml.get(el)));
+    });
   }
   function applyMode(m) {
     mode = m; if (m === 'text') wrapBareText(); clearEditable();
@@ -1677,7 +1733,7 @@ window.addEventListener('load', function () {
     state.masked.forEach(function (k) { var r = at(k); if (r && mk.indexOf(r.k) < 0) mk.push(r.k); });
     state.text = tx; state.opacity = op; state.masked = mk; state.pub = pb;
     Object.keys(ref).forEach(function (k) { var r = ref[k]; if (r && tx[r.k] !== undefined && r.el.dataset.pmOrig === undefined) r.el.dataset.pmOrig = textNorm(r.el); });
-    Object.keys(state.text).forEach(function (k) { var el = resolve(k); if (!el) return; markPub(el); if (pmSameHtml(state.text[k], pubHtml.get(el))) { delete state.text[k]; return; } el.innerHTML = state.text[k] = pmClean(state.text[k]); bindText(el); });
+    Object.keys(state.text).forEach(function (k) { var el = resolve(k); if (!el) return; markPub(el); if (pmSameHtml(state.text[k], pubHtml.get(el))) { delete state.text[k]; return; } el.innerHTML = state.text[k] = pmClean(state.text[k], pubHtml.get(el)); bindText(el); });
     Object.keys(state.opacity).forEach(function (k) { var el = resolve(k); if (el) { el.style.setProperty('animation', 'none', 'important'); el.style.setProperty('opacity', state.opacity[k] / 100, 'important'); } });
     state.masked.forEach(function (k) { var el = resolve(k); if (el && el.style.display !== 'none') { el.dataset.pmPrev = el.style.display; el.style.display = 'none'; recenterRow(el.parentElement); } });
     state.slidesHidden.forEach(function (i) { if (slides[i]) slides[i].dataset.pmHidden = '1'; });
@@ -2514,7 +2570,7 @@ window.addEventListener('load', function () {
       + '.intro-hero-collage{animation-duration:revert!important;animation-play-state:paused!important}'
       + (window.PM_LATO_FONTFACE_CSS || '');
     document.head.appendChild(st);
-    var keep = currentSlide, out = [], visible = [], _ac = window.animateCounter, failedImages = [], failedSlides = [];
+    var keep = currentSlide, out = [], visible = [], failedImages = [], failedSlides = [];
     // pmCapture runs inside pmOffscreenClone's 1280x720 iframe (see
     // pmExportPptx/pmExportPdf), a REAL window of that size, not the rep's
     // own. fitSlide lays content out for it exactly like it would for any
@@ -2522,10 +2578,6 @@ window.addEventListener('load', function () {
     // rendered, it is simply always 1280x720 now, page aspect always 16:9
     // regardless of the rep's real browser window.
     var vw = Math.round(window.innerWidth), vh = Math.round(window.innerHeight);
-    // Stat counters (animateIntroCounters) re-run on each slide entry and count
-    // 0->target over ~800ms; freeze them at their CURRENT value so an edited
-    // number is preserved (not reset, not half-counted). Restored after capture.
-    try { window.animateCounter = function (el, target, suffix) { el.textContent = (el.dataset.prefix || '') + (typeof target === 'number' ? target.toLocaleString('fr-FR') : target) + (suffix || ''); }; } catch (e) { }
     if (opts.only) {
       // Une slide masquee par l'editeur peut etre recochee a l'export : on la
       // demasque dans CETTE copie seulement, sinon goToSlide la sauterait.
@@ -2613,7 +2665,7 @@ window.addEventListener('load', function () {
         out.push({ img: img, links: links, vw: vw, vh: vh, failedImages: inlined.failed, chapter: chapter });
         if (opts.onSlide) opts.onSlide(visible[j], out[out.length - 1]);
       }
-    } finally { goToSlide(keep); st.remove(); try { window.animateCounter = _ac; } catch (e) { } }
+    } finally { goToSlide(keep); st.remove(); }
     return { caps: out, vw: vw, vh: vh, failedImages: failedImages, failedSlides: failedSlides };
   }
   // Un simple dimmer : le retour visuel de progression vit desormais dans la
@@ -2943,9 +2995,13 @@ window.addEventListener('load', function () {
     if (pmExportBusy) return; pmExportBusy = true;
     var pop = document.querySelector('.pdf-popover'); if (pop) pop.classList.remove('visible');
     pmPickCss();
-    var total = slides.length, caps = {}, settled = 0, capErr = null, signal = { aborted: false }, notify = null, closed = false;
+    // idx : les slides proposées. Le client d'un lien ?pm= ne voit pas celles que le
+    // commercial a masquées ; le commercial les voit décochées et peut les reprendre.
+    var idx = [];
+    for (var a = 0; a < slides.length; a++) if (!ayClientLink() || !pmSlideHidden(a)) idx.push(a);
+    var total = idx.length, caps = {}, settled = 0, capErr = null, signal = { aborted: false }, notify = null, closed = false;
     var picked = [];
-    for (var i = 0; i < total; i++) picked[i] = slides[i].dataset.pmHidden !== '1';
+    for (var i = 0; i < total; i++) picked[i] = !pmSlideHidden(idx[i]);
     var fmt = kind === 'pptx' ? 'PowerPoint' : 'PDF';
 
     var ov = document.createElement('div');
@@ -2962,8 +3018,8 @@ window.addEventListener('load', function () {
     ov.setAttribute('aria-label', ayT('pmPickTitle'));
     ov.querySelector('.pm-pick-cancel').textContent = ayT('pmPickCancel');
     var grid = ov.querySelector('.pm-pick-grid'), btnAll = ov.querySelector('.pm-pick-all'), btnGo = ov.querySelector('.pm-pick-go'), status = ov.querySelector('.pm-pick-status');
-    var cards = Array.prototype.map.call(slides, function (s, i) {
-      var c = document.createElement('div');
+    var cards = idx.map(function (n, i) {
+      var s = slides[n], c = document.createElement('div');
       c.className = 'pm-pick-card';
       c.tabIndex = 0;
       c.setAttribute('role', 'checkbox');
@@ -3029,11 +3085,10 @@ window.addEventListener('load', function () {
 
     render(); renderStatus();
     pmLoadLib(kind).catch(function () { });
-    var all = []; for (var a = 0; a < total; a++) all.push(a);
     var capP = pmCaptureOffscreen(null, {
-      only: all, signal: signal,
-      onSlide: function (k, cap) {
-        caps[k] = cap; settled++;
+      only: idx, signal: signal,
+      onSlide: function (n, cap) {
+        var k = idx.indexOf(n); caps[k] = cap; settled++;
         if (!closed) renderStatus();
         if (cap) pmThumb(cap.img).then(function (url) {
           var img = document.createElement('img'); img.alt = ''; img.src = url;
@@ -3086,7 +3141,7 @@ window.addEventListener('load', function () {
         var res = {
           caps: got, vw: got[0].vw, vh: got[0].vh,
           failedImages: got.reduce(function (acc, c) { return acc.concat(c.failedImages || []); }, []),
-          failedSlides: sel.filter(function (k) { return !caps[k]; }).map(function (k) { return slides[k].dataset.chapter || ('slide ' + (k + 1)); })
+          failedSlides: sel.filter(function (k) { return !caps[k]; }).map(function (k) { return slides[idx[k]].dataset.chapter || ('slide ' + (k + 1)); })
         };
         await pmSaveFile(kind, res);
         track('deck_download', { format: kind, hidden_count: total - sel.length, picked: sel.length });
@@ -3118,10 +3173,10 @@ window.addEventListener('load', function () {
     var ov = document.createElement('div'); ov.className = 'pm-ovl';
     ov.innerHTML = '<div class="pm-dlg pm-share">'
       + '<div class="pm-share-icon">' + ICO('<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>', 20) + '</div>'
-      + '<div class="pm-dlg-title">Partager ce deck</div>'
-      + '<div class="pm-dlg-sub">Indiquez l’entreprise destinataire pour suivre la consultation. N’entrez jamais le nom d’une personne.</div>'
-      + '<div class="pm-ac-wrap"><input class="pm-dlg-input" type="text" placeholder="Nom de l’entreprise" autocomplete="off" spellcheck="false"><div class="pm-ac"></div></div>'
-      + '<div class="pm-dlg-btns"><button class="pm-dlg-cancel">Annuler</button><button class="pm-dlg-go">Copier le lien</button></div>'
+      + '<div class="pm-dlg-title">' + ayT('shareTitle') + '</div>'
+      + '<div class="pm-dlg-sub">' + ayT('shareSub') + '</div>'
+      + '<div class="pm-ac-wrap"><input class="pm-dlg-input" type="text" placeholder="' + ayT('shareCompany') + '" autocomplete="off" spellcheck="false"><div class="pm-ac"></div></div>'
+      + '<div class="pm-dlg-btns"><button class="pm-dlg-cancel">' + ayT('pmPickCancel') + '</button><button class="pm-dlg-go">' + ayT('shareGo') + '</button></div>'
       + '</div>';
     var input = ov.querySelector('.pm-dlg-input');
     var acBox = ov.querySelector('.pm-ac');
@@ -3181,8 +3236,8 @@ window.addEventListener('load', function () {
       if (siren) link += '&siren=' + encodeURIComponent(siren);
       track('deck_link_share', Object.assign({ hidden_count: state.slidesHidden.length, recipient: name || '' }, siren ? { siren: siren } : {}));
       copyLink(link).then(function (ok) {
-        if (ok) toast(name ? ('Lien pour « ' + name + ' » copié.') : 'Lien copié.');
-        else toast('Copie impossible, autorisez le presse-papiers dans le navigateur.');
+        if (ok) toast(name ? ayT('shareDoneFor').replace('{n}', function () { return name; }) : ayT('shareDone'));
+        else toast(ayT('shareFail'));
       });
       close();
     }
@@ -3243,7 +3298,7 @@ window.addEventListener('load', function () {
   try {
     if (pmParam) {
       var pmSt = null;
-      try { pmSt = pmDecode(pmParam); } catch (e) { pmNotice('Ce lien personnalisé est incomplet, le deck s\'affiche tel que publié. Demandez le lien complet à votre interlocuteur Ayming.'); }
+      try { pmSt = pmDecode(pmParam); } catch (e) { pmNotice(ayT('pmLinkBroken')); }
       if (pmSt) applyState(pmSt, { noSave: true });
     }
     else {
@@ -3527,7 +3582,6 @@ window.addEventListener('load', function () {
       return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"'
         + ' stroke-linecap="round" stroke-linejoin="round">' + inner + '</svg>';
     }
-    var ICO_PEN = '<path d="m9 11-6 6v3h3l6-6"/><path d="m15 5 4 4"/><path d="M13 3.5 20.5 11l-5 5L8 8.5z"/>';
     // Deux instruments dessines de profil, corps blanc ombre a droite, pointe
     // coloree. Un pointeur laser et un surligneur biseaute au bleu de la marque.
     var TOOL_LASER =
